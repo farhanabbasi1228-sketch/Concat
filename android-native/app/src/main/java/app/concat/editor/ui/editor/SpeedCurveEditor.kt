@@ -18,6 +18,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.unit.dp
 import app.concat.editor.api.Clip
+import app.concat.editor.ui.components.ToolPanel
 import kotlin.math.hypot
 import kotlin.math.ln
 import kotlin.math.pow
