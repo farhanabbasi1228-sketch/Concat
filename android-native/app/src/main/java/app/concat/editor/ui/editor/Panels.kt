@@ -78,7 +78,7 @@ private val SPEEDS = listOf(0.25, 0.5, 1.0, 1.5, 2.0, 3.0, 5.0)
 
 /** Speed on a log rail from 0.1x to 10x, with the usual stops as chips. */
 @Composable
-fun SpeedPanel(clip: Clip, onApply: (Double) -> Unit, onClose: () -> Unit) {
+fun SpeedPanel(clip: Clip, onApply: (Double) -> Unit, onClose: () -> Unit, onCurve: () -> Unit = {}) {
     // The rail is log2 of the speed, so 1x sits in the middle.
     var rail by remember(clip.id) { mutableFloatStateOf(log2(clip.speed).toFloat()) }
     ToolPanel(stringResource(R.string.common_speed), onClose = onClose, onConfirm = onClose) {
@@ -91,6 +91,7 @@ fun SpeedPanel(clip: Clip, onApply: (Double) -> Unit, onClose: () -> Unit) {
             onDone = { onApply(roundSpeed(2.0.pow(rail.toDouble()))) },
         )
         Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
+            ChoiceChip("Curve", selected = false, onClick = onCurve)
             for (speed in SPEEDS) {
                 ChoiceChip(
                     if (speed < 1) "${speed}x" else "${speed.toInt()}${if (speed % 1.0 != 0.0) ".5" else ""}x",

@@ -353,7 +353,11 @@ fun EditorScreen(path: String, session: Int, onClosed: () -> Unit, startTool: St
                         Box(Modifier.fillMaxWidth().heightIn(max = room)) {
                             val close = { panel = null }
                             when (shownPanel) {
-                                Panel.Speed -> selected?.let { SpeedPanel(it, model::setSpeed, close) }
+                                Panel.Speed -> selected?.let {
+                            val showCurve = androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(false) }
+                            if (showCurve.value) SpeedCurveEditor(it, model::setSpeedCurve) { showCurve.value = false }
+                            else SpeedPanel(it, model::setSpeed, close, onCurve = { showCurve.value = true })
+                        }
                                 Panel.Volume -> selected?.let { VolumePanel(it, model::setVolume, model::toggleMute, close) }
                                 Panel.Opacity -> selected?.let { OpacityPanel(it, model::setOpacity, close) }
                                 Panel.Fade -> selected?.let { FadePanel(it, model::setFades, close) }

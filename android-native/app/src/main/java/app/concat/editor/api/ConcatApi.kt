@@ -343,6 +343,11 @@ object Commands {
     fun setClipSpeed(clipId: String, speed: Double) =
         op("setClipSpeed").put("clipId", clipId).put("speed", speed).put("ripple", true)
 
+    fun setClipSpeedCurve(clipId: String, points: List<Pair<Double, Double>>) =
+        op("setClipSpeedCurve").put("clipId", clipId).put("curve", org.json.JSONArray().also { arr ->
+            points.forEach { (at, speed) -> arr.put(JSONObject().put("at", at).put("speed", speed)) }
+        }).put("ripple", true)
+
     fun trimClip(clipId: String, edge: String, delta: Double, ripple: Boolean) =
         op("trimClip").put("clipId", clipId).put("edge", edge).put("delta", delta).put("ripple", ripple)
 
