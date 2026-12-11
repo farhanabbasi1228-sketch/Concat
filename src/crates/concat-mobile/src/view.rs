@@ -247,6 +247,9 @@ fn clip(document: &Model, id: ItemId, item: &Item) -> Value {
     put("name", json!(name));
     put("sourceStart", json!(source_start));
     put("speed", json!(speed));
+    if let Some(points) = concat_doc::commands::speed_graph(item) {
+        put("speedCurve", Value::Array(points.iter().map(|p| json!({"at": p.at, "speed": p.speed, "slope": p.slope})).collect()));
+    }
     put("volume", json!(item.sound.volume.value));
 
     let mut picture_chain: Vec<wire::AppliedFilter> = Vec::new();

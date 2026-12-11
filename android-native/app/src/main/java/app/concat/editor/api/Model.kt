@@ -129,6 +129,8 @@ data class Clip(
     val masks: List<JSONObject> = emptyList(),
     /** The entrance (`in`), exit (`out`) and loop (`loop`), or none. */
     val motion: JSONObject? = null,
+    /** Saved speed curve points (at, speed); empty for a constant pace. */
+    val speedCurve: List<Pair<Double, Double>> = emptyList(),
 ) {
     val end get() = start + duration
 
@@ -233,6 +235,7 @@ data class ProjectView(
                         scale = it.optDouble("scale", 1.0).takeIf { v -> !v.isNaN() } ?: 1.0,
                         offsetX = it.optDouble("offsetX", 0.0).takeIf { v -> !v.isNaN() } ?: 0.0,
                         offsetY = it.optDouble("offsetY", 0.0).takeIf { v -> !v.isNaN() } ?: 0.0,
+                            speedCurve = it.optJSONArray("speedCurve")?.let { arr -> (0 until arr.length()).mapNotNull { i -> arr.optJSONObject(i)?.let { o -> Pair(o.optDouble("at", 0.0), o.optDouble("speed", 1.0)) } } } ?: emptyList(),
                         rotation = it.optDouble("rotation", 0.0).takeIf { v -> !v.isNaN() } ?: 0.0,
                         opacity = it.optDouble("opacity", 1.0).takeIf { v -> !v.isNaN() } ?: 1.0,
                         muted = it.optBoolean("muted"),

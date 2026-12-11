@@ -43,8 +43,11 @@ fun SpeedCurveEditor(
     onApply: (List<Pair<Double, Double>>) -> Unit,
     onClose: () -> Unit,
 ) {
-    val points = remember(clip.id) {
-        mutableStateListOf(Pair(0.0, clip.speed), Pair(1.0, clip.speed))
+    val points = remember(clip.id, clip.speedCurve) {
+        mutableStateListOf<Pair<Double, Double>>().also { l ->
+            if (clip.speedCurve.size >= 2) l.addAll(clip.speedCurve)
+            else { l.add(Pair(0.0, clip.speed)); l.add(Pair(1.0, clip.speed)) }
+        }
     }
     ToolPanel("Speed curve", onClose = onClose, onConfirm = {
         onApply(points.toList())
