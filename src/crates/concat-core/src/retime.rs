@@ -57,7 +57,7 @@ impl SpeedCurve {
     /// and the map would stop being invertible.
     pub const MIN_SPEED: f64 = 0.0625;
     /// And the ceiling, matching the constant rate's.
-    pub const MAX_SPEED: f64 = 16.0;
+    pub const MAX_SPEED: f64 = 25.0;
 
     /// A curve of straight lines through `points`, or None when not one of
     /// them is a pair of numbers. See [`SpeedCurve::with_tangents`] for how

@@ -56,7 +56,7 @@ pub fn len_in_range(l: TickLen) -> bool {
 pub const SLOWEST: Speed = Speed { num: 1, den: 16 };
 
 /// The fastest: sixteen times.
-pub const FASTEST: Speed = Speed { num: 16, den: 1 };
+pub const FASTEST: Speed = Speed { num: 25, den: 1 };
 
 /// Source ticks per content tick, as a whole number over a whole number:
 /// above zero forward, below zero in reverse. Never zero, and always in
