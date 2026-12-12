@@ -1053,7 +1053,7 @@ fn time_map(
                 let rise = i128::from(to.source.get()) - i128::from(from.source.get());
                 if rise == 0 || (rise > 0) != rising {
                     cx.fault(id, Rule::TimeNotMonotone);
-                } else if rise.abs() * 16 < run || rise.abs() > run * 16 {
+                } else if rise.abs() * 16 < run || rise.abs() > run * 25 {
                     cx.fault(id, Rule::SpeedNotAllowed { what: WHAT });
                 }
                 if let TimeCurve::Smooth { leave, arrive } = curve {

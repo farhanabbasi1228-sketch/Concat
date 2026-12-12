@@ -355,7 +355,7 @@ fun EditorScreen(path: String, session: Int, onClosed: () -> Unit, startTool: St
                             when (shownPanel) {
                                 Panel.Speed -> selected?.let {
                             val showCurve = androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(false) }
-                            if (showCurve.value) SpeedCurveEditor(it, model::setSpeedCurve, ((ui.position - it.start) / it.duration.coerceAtLeast(1e-6)).coerceIn(0.0, 1.0)) { showCurve.value = false }
+                            if (showCurve.value) SpeedCurveEditor(it, model::setSpeedCurve, ((ui.position - it.start) / it.duration.coerceAtLeast(1e-6)).coerceIn(0.0, 1.0), { f -> model.scrubTo(it.start + f * it.duration) }) { showCurve.value = false }
                             else SpeedPanel(it, model::setSpeed, close, onCurve = { showCurve.value = true })
                         }
                                 Panel.Volume -> selected?.let { VolumePanel(it, model::setVolume, model::toggleMute, close) }

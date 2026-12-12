@@ -23,6 +23,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -96,8 +97,12 @@ fun SpeedCurveEditor(
     clip: Clip,
     onApply: (List<Pair<Double, Double>>) -> Unit,
     playhead: Double? = null,
+    onScrub: (Double) -> Unit = {},
     onClose: () -> Unit,
 ) {
+    val ph by rememberUpdatedState(playhead)
+    val scrub by rememberUpdatedState(onScrub)
+    var scrubbing by remember { mutableStateOf(false) }
     val points = remember(clip.id, clip.speedCurve) {
         mutableStateListOf<Pair<Double, Double>>().also { l ->
             if (clip.speedCurve.size >= 2) l.addAll(clip.speedCurve)
@@ -120,7 +125,7 @@ fun SpeedCurveEditor(
         Canvas(
             Modifier
                 .fillMaxWidth()
-                .height(260.dp)
+                .height(140.dp)
                 .background(Color(0xFF1C1C1E))
                 .pointerInput(Unit) {
                     detectTapGestures { tap ->
@@ -150,10 +155,17 @@ fun SpeedCurveEditor(
                             dragIdx = points.indexOfFirst { p ->
                                 hypot(PAD_L + p.first.toFloat() * pw - start.x, speedToY(p.second, h) - start.y) < 64f
                             }
+                            val phx = ph?.let { PAD_L + it.toFloat().coerceIn(0f, 1f) * pw }
+                            scrubbing = dragIdx < 0 && phx != null && kotlin.math.abs(start.x - phx) < 70f
                         },
-                        onDragEnd = { dragIdx = -1 },
-                        onDragCancel = { dragIdx = -1 },
+                        onDragEnd = { dragIdx = -1; scrubbing = false },
+                        onDragCancel = { dragIdx = -1; scrubbing = false },
                         onDrag = { change, _ ->
+                            if (scrubbing) {
+                                change.consume()
+                                val pw2 = size.width.toFloat() - PAD_L - LABEL_W
+                                scrub(((change.position.x - PAD_L) / pw2).toDouble().coerceIn(0.0, 1.0))
+                            }
                             val i = dragIdx
                             if (i >= 0 && i < points.size) {
                                 change.consume()
@@ -177,7 +189,7 @@ fun SpeedCurveEditor(
             val pw = w - PAD_L - LABEL_W
             val labelPaint = Paint().apply {
                 isAntiAlias = true
-                textSize = 32f
+                textSize = 28f
                 color = android.graphics.Color.argb(210, 200, 200, 200)
             }
             for (q in 1..3) {
@@ -196,6 +208,7 @@ fun SpeedCurveEditor(
             if (playhead != null) {
                 val x = PAD_L + playhead.toFloat().coerceIn(0f, 1f) * pw
                 drawLine(Color.White, Offset(x, 0f), Offset(x, h), 4f)
+                drawCircle(Color.White, 14f, Offset(x, 14f))
             }
             val path = Path()
             var first = true
@@ -272,10 +285,5 @@ fun SpeedCurveEditor(
             MiniChip("Flip") { setAll(points.map { Pair(1.0 - it.first, it.second) }) }
             MiniChip("Reset") { setAll(listOf(Pair(0.0, 1.0), Pair(1.0, 1.0))) }
         }
-        Text(
-            "Tap: add point. Tap a point: remove. Drag: move. Invert swaps fast and slow. Flip reverses in time.",
-            color = Color(0xFFAAAAAA),
-            fontSize = 12.sp,
-        )
     }
 }
