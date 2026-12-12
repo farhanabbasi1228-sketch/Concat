@@ -374,7 +374,7 @@ fn hold_paces(points: &mut [(TimePoint, f64, f64)]) {
         .windows(2)
         .map(|pair| {
             let run = (pair[1].0.at - pair[0].0.at).get();
-            (run.saturating_add(15) / 16, run.saturating_mul(16))
+            (run.saturating_add(15) / 16, run.saturating_mul(25))
         })
         .collect();
     // The same for all the stretches from each key on.

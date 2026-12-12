@@ -114,7 +114,7 @@ impl Speed {
     pub fn is_allowed(self) -> bool {
         let num = i64::from(self.num.unsigned_abs());
         let den = i64::from(self.den);
-        num * 16 >= den && num <= den * 16
+        num * 16 >= den && num <= den * 25
     }
 
     /// How far the source moves over a content distance: `d * num / den`,
