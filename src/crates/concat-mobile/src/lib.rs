@@ -203,10 +203,17 @@ impl Engine {
         let started = std::time::Instant::now();
         let summary = concat_host::media::probe(&path)?;
         let probed_ms = started.elapsed().as_secs_f64() * 1000.0;
+        let proxy_size = summary.to_new_media().size.as_ref().map(|s| (s.width.get(), s.height.get()));
         {
             let mut session = self.session();
             place_at_end(&mut session, summary.to_new_media())?;
             session.save(None)?;
+        }
+        if let Some((w, h)) = proxy_size {
+            let project_dir = self.project_path();
+            let _ = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+                concat_host::proxy::ensure(std::path::Path::new(&project_dir), &path, w, h, None, false)
+            }));
         }
         log::info!(
             "imported {path}: probed in {probed_ms:.1} ms, placed in {:.1} ms",
