@@ -535,6 +535,27 @@ class EditorViewModel(application: Application, val path: String) : AndroidViewM
         }
     }
 
+    /** Copies the selected clip's effects, filters and adjustments onto every other video clip, one undo step. */
+    fun applyLookToAll() {
+        val src = selectedClip() ?: return
+        val targets = _ui.value.view?.clips?.filter { it.kind == ClipKind.Video && it.id != src.id }.orEmpty()
+        if (targets.isEmpty()) return
+        val fx = src.videoEffects.map { it.raw }
+        val fl = src.filters.map { it.raw }
+        change("Apply to all") {
+            apply(
+                Commands.batch(
+                    targets.flatMap { c ->
+                        listOf(
+                            Commands.setChain(c.id, "videoEffects", fx),
+                            Commands.setChain(c.id, "filters", fl),
+                        )
+                    },
+                ),
+            )
+        }
+    }
+
     /** The selected clip's file made a template's slot, or back: the file a person's own replaces when the template is used. */
     fun toggleSlot() {
         val clip = selectedClip() ?: return
