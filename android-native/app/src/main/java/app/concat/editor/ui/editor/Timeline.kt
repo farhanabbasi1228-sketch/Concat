@@ -525,6 +525,20 @@ fun Timeline(
 
         drawRuler(measurer, position, scale, centre)
 
+        for (beat in BeatMarks.times) {
+
+            val bx = x(beat)
+
+            if (bx > -10f && bx < size.width + 10f) {
+
+                drawLine(Color(0x99FFC107), Offset(bx, RULER.toPx()), Offset(bx, size.height), strokeWidth = 1.dp.toPx())
+
+                drawCircle(Color(0xFFFFC107), 3.dp.toPx(), Offset(bx, RULER.toPx() - 5.dp.toPx()))
+
+            }
+
+        }
+
         // The playhead: a 2dp lime line with a knob that springs under a finger.
         val head = ConcatColors.accent
         val knobY = RULER.toPx() - 7.dp.toPx()
