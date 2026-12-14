@@ -556,6 +556,11 @@ class EditorViewModel(application: Application, val path: String) : AndroidViewM
         }
     }
 
+    /** Drops a beat mark at the playhead; tap along to the music. */
+    fun addBeat() { BeatMarks.add(_ui.value.position) }
+
+    fun clearBeats() { BeatMarks.clear() }
+
     /** The selected clip's file made a template's slot, or back: the file a person's own replaces when the template is used. */
     fun toggleSlot() {
         val clip = selectedClip() ?: return

@@ -179,6 +179,7 @@ fun Timeline(
     var fling by remember { mutableStateOf<Job?>(null) }
     /** Vertical scroll when the lanes overflow; null follows the main track. */
     var scrollY by remember { mutableStateOf<Float?>(null) }
+    androidx.compose.runtime.LaunchedEffect(projectPath) { BeatMarks.load(projectPath) }
     val scope = rememberCoroutineScope()
     val haptics = LocalHapticFeedback.current
     val measurer = rememberTextMeasurer()
@@ -238,6 +239,7 @@ fun Timeline(
                     val points = ArrayList<Double>()
                     points += playhead
                     points += 0.0
+                    points.addAll(BeatMarks.times)
                     for (clip in currentView.clips) {
                         if (clip.id == exclude) continue
                         points += clip.start
