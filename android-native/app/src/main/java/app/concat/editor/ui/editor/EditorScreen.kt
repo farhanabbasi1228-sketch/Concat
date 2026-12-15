@@ -349,7 +349,24 @@ fun EditorScreen(path: String, session: Int, onClosed: () -> Unit, startTool: St
                             cover = coverImage,
                         )
                     }
-                    PanelSlot(visible = panel != null, modifier = Modifier.align(Alignment.BottomCenter)) {
+                    if (BeatMarks.hasNear(ui.position)) {
+                    androidx.compose.foundation.layout.Box(
+                        Modifier
+                            .align(Alignment.TopEnd)
+                            .padding(top = 4.dp, end = 8.dp)
+                            .clip(androidx.compose.foundation.shape.RoundedCornerShape(50))
+                            .background(androidx.compose.ui.graphics.Color(0xFFFFC107))
+                            .clickable { model.deleteBeat() }
+                            .padding(horizontal = 12.dp, vertical = 6.dp),
+                    ) {
+                        androidx.compose.material3.Text(
+                            "Delete beat",
+                            color = androidx.compose.ui.graphics.Color.Black,
+                            fontSize = 12.sp,
+                        )
+                    }
+                }
+                PanelSlot(visible = panel != null, modifier = Modifier.align(Alignment.BottomCenter)) {
                         Box(Modifier.fillMaxWidth().heightIn(max = room)) {
                             val close = { panel = null }
                             when (shownPanel) {
