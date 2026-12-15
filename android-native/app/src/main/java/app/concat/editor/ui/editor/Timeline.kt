@@ -531,9 +531,9 @@ fun Timeline(
 
             if (bx > -10f && bx < size.width + 10f) {
 
-                drawLine(Color(0x99FFC107), Offset(bx, RULER.toPx()), Offset(bx, size.height), strokeWidth = 1.dp.toPx())
+                drawLine(Color(0xCCFFC107), Offset(bx, RULER.toPx() - 16.dp.toPx()), Offset(bx, RULER.toPx()), strokeWidth = 2.dp.toPx())
 
-                drawCircle(Color(0xFFFFC107), 3.dp.toPx(), Offset(bx, RULER.toPx() - 5.dp.toPx()))
+                drawCircle(Color(0xFFFFC107), 3.dp.toPx(), Offset(bx, RULER.toPx() - 16.dp.toPx()))
 
             }
 
