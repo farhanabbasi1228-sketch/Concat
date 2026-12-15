@@ -32,6 +32,16 @@ object BeatMarks {
         save()
     }
 
+    fun hasNear(at: Double, tol: Double = 0.1) = times.any { abs(it - at) <= tol }
+
+    fun removeNear(at: Double, tol: Double = 0.1) {
+        val hit = times.minByOrNull { abs(it - at) } ?: return
+        if (abs(hit - at) <= tol) {
+            times.remove(hit)
+            save()
+        }
+    }
+
     fun clear() {
         times.clear()
         save()

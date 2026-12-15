@@ -572,6 +572,8 @@ class EditorViewModel(application: Application, val path: String) : AndroidViewM
 
     fun clearBeats() { BeatMarks.clear() }
 
+    fun deleteBeat() { BeatMarks.removeNear(_ui.value.position) }
+
     /** The selected clip's file made a template's slot, or back: the file a person's own replaces when the template is used. */
     fun toggleSlot() {
         val clip = selectedClip() ?: return
