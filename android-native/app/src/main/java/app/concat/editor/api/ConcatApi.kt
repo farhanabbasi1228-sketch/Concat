@@ -348,6 +348,11 @@ object Commands {
             points.forEach { (at, speed) -> arr.put(JSONObject().put("at", at).put("speed", speed).put("slope", 0.0)) }
         }).put("ripple", true)
 
+    fun setClipCutout(clipId: String, on: Boolean) =
+        op("setClipCutout").put("clipId", clipId).apply {
+            if (on) put("cutout", JSONObject().put("mode", "auto").put("subject", "person"))
+        }
+
     fun trimClip(clipId: String, edge: String, delta: Double, ripple: Boolean) =
         op("trimClip").put("clipId", clipId).put("edge", edge).put("delta", delta).put("ripple", ripple)
 

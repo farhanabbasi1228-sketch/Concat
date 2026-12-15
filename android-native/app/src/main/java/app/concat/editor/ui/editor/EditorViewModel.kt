@@ -556,6 +556,17 @@ class EditorViewModel(application: Application, val path: String) : AndroidViewM
         }
     }
 
+    /** Cuts the person out of the selected clip; the engine fetches its model the first time. */
+    fun removeBackground() {
+        val clip = selectedClip() ?: return
+        change("Remove background") { apply(Commands.setClipCutout(clip.id, true)) }
+    }
+
+    fun restoreBackground() {
+        val clip = selectedClip() ?: return
+        change("Restore background") { apply(Commands.setClipCutout(clip.id, false)) }
+    }
+
     /** Drops a beat mark at the playhead; tap along to the music. */
     fun addBeat() { BeatMarks.add(_ui.value.position) }
 

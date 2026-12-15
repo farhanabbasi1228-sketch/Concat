@@ -687,6 +687,8 @@ private fun toolsFor(selected: Clip?, menu: Menu, mainTrackId: String?, panel: P
         if (sound) add(Tool(ConcatIcons.Volume, stringResource(R.string.phoneCommon_volume), active = panel == Panel.Volume, onClick = open(Panel.Volume)))
         if (sound) add(Tool(ConcatIcons.Sparkle, "Beat", onClick = { m.addBeat() }))
         if (sound) add(Tool(ConcatIcons.Trash, "Clear beats", onClick = { m.clearBeats() }))
+            if (picture) add(Tool(ConcatIcons.MaskCircle, "Remove BG", onClick = { m.removeBackground() }))
+            if (picture) add(Tool(ConcatIcons.Eye, "Restore BG", onClick = { m.restoreBackground() }))
         if (sound) add(Tool(ConcatIcons.Curves, stringResource(R.string.motion_fade), active = panel == Panel.Fade, onClick = open(Panel.Fade)))
         add(Tool(ConcatIcons.Trash, stringResource(R.string.common_delete), onClick = m::delete))
         add(Tool(ConcatIcons.Copy, stringResource(R.string.studio_duplicate), onClick = m::duplicate))
