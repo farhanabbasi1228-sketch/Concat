@@ -567,6 +567,22 @@ class EditorViewModel(application: Application, val path: String) : AndroidViewM
         change("Restore background") { apply(Commands.setClipCutout(clip.id, false)) }
     }
 
+    /** Moves the selected clip's start edge to the playhead. */
+    fun alignStartToPlayhead() {
+        val clip = selectedClip() ?: return
+        val p = _ui.value.position
+        if (p <= clip.start || p >= clip.end) return
+        change("Align start to playhead") { apply(Commands.trimClip(clip.id, "start", p - clip.start, false)) }
+    }
+
+    /** Moves the selected clip's end edge to the playhead. */
+    fun alignEndToPlayhead() {
+        val clip = selectedClip() ?: return
+        val p = _ui.value.position
+        if (p <= clip.start || p >= clip.end) return
+        change("Align end to playhead") { apply(Commands.trimClip(clip.id, "end", p - clip.end, false)) }
+    }
+
     /** Drops a beat mark at the playhead; tap along to the music. */
     fun addBeat() { BeatMarks.add(_ui.value.position) }
 
@@ -611,8 +627,8 @@ class EditorViewModel(application: Application, val path: String) : AndroidViewM
         val at = ((_ui.value.position - clip.start) / clip.duration).coerceIn(0.0, 1.0)
         val tolerance = 0.5 / ((_ui.value.view?.fps ?: 30.0) * clip.duration)
         val properties = listOf(
-            "scale" to clip.scale, "offsetX" to clip.offsetX, "offsetY" to clip.offsetY,
-            "rotation" to clip.rotation, "opacity" to clip.opacity,
+            "scale" to app.concat.editor.api.keyedValue(clip, "scale", clip.scale, at), "offsetX" to app.concat.editor.api.keyedValue(clip, "offsetX", clip.offsetX, at), "offsetY" to app.concat.editor.api.keyedValue(clip, "offsetY", clip.offsetY, at),
+            "rotation" to app.concat.editor.api.keyedValue(clip, "rotation", clip.rotation, at), "opacity" to app.concat.editor.api.keyedValue(clip, "opacity", clip.opacity, at),
         )
         if (clip.keyedAt(at, tolerance)) {
             val commands = clip.keys.flatMap { (property, ats) ->

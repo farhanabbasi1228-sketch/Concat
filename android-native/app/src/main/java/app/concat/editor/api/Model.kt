@@ -91,6 +91,8 @@ data class MediaItem(
 /** One lane; [captions] is a caption lane's shared look (`{style, offsetY}`), none for any other. */
 data class Track(val id: String, val visible: Boolean, val muted: Boolean, val captions: JSONObject? = null)
 
+data class KeyFrame(val at: Double, val value: Double, val ease: List<Double>)
+
 data class Clip(
     val id: String,
     val trackId: String,
@@ -129,6 +131,8 @@ data class Clip(
     val masks: List<JSONObject> = emptyList(),
     /** The entrance (`in`), exit (`out`) and loop (`loop`), or none. */
     val motion: JSONObject? = null,
+    /** Every key with its value and easing, per property. */
+    val keyFrames: Map<String, List<KeyFrame>> = emptyMap(),
     /** Saved speed curve points (at, speed); empty for a constant pace. */
     val speedCurve: List<Pair<Double, Double>> = emptyList(),
 ) {
@@ -243,6 +247,7 @@ data class ProjectView(
                         fadeIn = it.optDouble("fadeIn", 0.0).takeIf { v -> !v.isNaN() } ?: 0.0,
                         fadeOut = it.optDouble("fadeOut", 0.0).takeIf { v -> !v.isNaN() } ?: 0.0,
                         keys = keysOf(it.optJSONArray("keys")),
+                            keyFrames = keyFramesOf(it.optJSONArray("keys")),
                         crop = it.optJSONObject("crop"),
                         masks = it.optJSONArray("masks")?.let { list -> (0 until list.length()).mapNotNull { i -> list.optJSONObject(i) } }.orEmpty(),
                         motion = it.optJSONObject("motion"),
@@ -254,6 +259,19 @@ data class ProjectView(
         }
 
         /** `[{"property": "scale", "at": 0.2, "value": 1.1, "ease": ...}]`: the instants each property is keyed at. */
+        private fun keyFramesOf(json: JSONArray?): Map<String, List<KeyFrame>> {
+        if (json == null) return emptyMap()
+        val out = LinkedHashMap<String, MutableList<KeyFrame>>()
+        for (i in 0 until json.length()) {
+            val o = json.optJSONObject(i) ?: continue
+            val e = o.optJSONArray("ease")
+            val ease = if (e != null && e.length() == 4) List(4) { e.optDouble(it) } else listOf(0.0, 0.0, 1.0, 1.0)
+            out.getOrPut(o.optString("property")) { mutableListOf() }
+                .add(KeyFrame(o.optDouble("at"), o.optDouble("value"), ease))
+        }
+        return out.mapValues { entry -> entry.value.sortedBy { k -> k.at } }
+    }
+
         private fun keysOf(json: JSONArray?): Map<String, List<Double>> {
             if (json == null) return emptyMap()
             return json.objects().filter { !it.optDouble("at").isNaN() }
