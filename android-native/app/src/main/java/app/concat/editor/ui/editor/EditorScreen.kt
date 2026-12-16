@@ -819,7 +819,6 @@ private fun InlineTextEditor(clip: Clip, frameWidth: Dp, frameHeight: Dp, onDone
 }
 
 @Composable
-@Composable
 private fun EaseDialog(onDismiss: () -> Unit, onApply: (List<Double>) -> Unit) {
     val presets = listOf(
         "Linear" to listOf(0.0, 0.0, 1.0, 1.0),
@@ -849,6 +848,7 @@ private fun EaseDialog(onDismiss: () -> Unit, onApply: (List<Double>) -> Unit) {
     )
 }
 
+@Composable
 private fun RenameDialog(current: String, onDismiss: () -> Unit, onRename: (String) -> Unit) {
     var name by remember { mutableStateOf(current) }
     AlertDialog(
