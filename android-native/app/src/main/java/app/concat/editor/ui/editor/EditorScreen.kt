@@ -47,6 +47,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -253,6 +254,15 @@ fun EditorScreen(path: String, session: Int, onClosed: () -> Unit, startTool: St
                 onClose = { model.close(onClosed) },
                 onRename = { renaming = true },
                 onExport = { exporting = true },
+                previewScale = model.previewScale,
+                onCycleScale = {
+                    val next = when {
+                        model.previewScale >= 0.99 -> 0.5
+                        model.previewScale >= 0.49 -> 0.35
+                        else -> 1.0
+                    }
+                    model.setPreviewScale(next)
+                },
             )
 
             // The preview, letterboxed on the page.
@@ -525,6 +535,8 @@ private fun TopBar(
     onClose: () -> Unit,
     onRename: () -> Unit,
     onExport: () -> Unit,
+    previewScale: Double,
+    onCycleScale: () -> Unit,
 ) {
     Row(
         Modifier.fillMaxWidth().height(Dimens.topBar).padding(horizontal = Spacing.xs),
@@ -550,19 +562,14 @@ private fun TopBar(
         Box(
             Modifier.height(28.dp).clip(RoundedCornerShape(Radii.sm)).border(1.dp, ConcatColors.lineStrong, RoundedCornerShape(Radii.sm))
                 .clickable(onClickLabel = "Preview quality") {
-                    val next = when {
-                        model.previewScale >= 0.99 -> 0.5
-                        model.previewScale >= 0.49 -> 0.35
-                        else -> 1.0
-                    }
-                    model.setPreviewScale(next)
+                    onCycleScale()
                 }
                 .padding(horizontal = 8.dp),
             contentAlignment = Alignment.Center,
         ) {
             val scaleLabel = when {
-                model.previewScale >= 0.99 -> "Full"
-                model.previewScale >= 0.49 -> "50%"
+                previewScale >= 0.99 -> "Full"
+                previewScale >= 0.49 -> "50%"
                 else -> "35%"
             }
             Text(scaleLabel, style = ConcatType.badge.copy(fontSize = 11.sp), color = ConcatColors.fg)
