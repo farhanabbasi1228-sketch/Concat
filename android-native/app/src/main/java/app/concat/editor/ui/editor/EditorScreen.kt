@@ -167,6 +167,7 @@ fun EditorScreen(path: String, session: Int, onClosed: () -> Unit, startTool: St
     var exporting by remember { mutableStateOf(false) }
     var renaming by remember { mutableStateOf(false) }
     var fullscreen by remember { mutableStateOf(false) }
+    var showEase by remember { mutableStateOf(false) }
     var inlineEdit by remember { mutableStateOf<String?>(null) }
 
     // Pause when the app is covered; save when it is no longer seen.
@@ -316,6 +317,7 @@ fun EditorScreen(path: String, session: Int, onClosed: () -> Unit, startTool: St
                 onRedo = model::redo,
                 onKeyframe = model::toggleKeyframe,
                 onFullscreen = { fullscreen = !fullscreen },
+                onEase = { showEase = true },
             )
 
             if (!fullscreen) {
@@ -479,6 +481,15 @@ fun EditorScreen(path: String, session: Int, onClosed: () -> Unit, startTool: St
         CatalogueSheet(shelf, catalogue, model, catalogueAdjust, onDismiss = { catalogueShelf = null })
     }
     if (exporting) ExportSheet(model, onDismiss = { exporting = false })
+    if (showEase) {
+        EaseDialog(
+            onDismiss = { showEase = false },
+            onApply = { ease ->
+                model.setKeyframeEase(ease)
+                showEase = false
+            },
+        )
+    }
     if (renaming && view != null) {
         RenameDialog(view.name, onDismiss = { renaming = false }) {
             model.rename(it)
@@ -576,11 +587,17 @@ private fun Transport(
     onRedo: () -> Unit,
     onKeyframe: () -> Unit,
     onFullscreen: () -> Unit,
+    onEase: (() -> Unit)? = null,
 ) {
     Row(
         Modifier.fillMaxWidth().height(Dimens.transport).padding(horizontal = Spacing.md),
         verticalAlignment = Alignment.CenterVertically,
     ) {
+            if (onEase != null) {
+                IconButton(onClick = onEase, enabled = keyframe != null) {
+                    ConcatIcon(ConcatIcons.SpeedCurve, tint = if (keyframe == true) ConcatColors.accent else ConcatColors.fg, size = 18.dp)
+                }
+            }
         Text(
             buildAnnotatedString {
                 withStyle(SpanStyle(color = ConcatColors.fg)) { append(shortTimecode(position)) }
@@ -795,6 +812,36 @@ private fun InlineTextEditor(clip: Clip, frameWidth: Dp, frameHeight: Dp, onDone
 }
 
 @Composable
+@Composable
+private fun EaseDialog(onDismiss: () -> Unit, onApply: (List<Double>) -> Unit) {
+    val presets = listOf(
+        "Linear" to listOf(0.0, 0.0, 1.0, 1.0),
+        "Ease in" to listOf(0.42, 0.0, 1.0, 1.0),
+        "Ease out" to listOf(0.0, 0.0, 0.58, 1.0),
+        "Ease in-out" to listOf(0.42, 0.0, 0.58, 1.0),
+    )
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text("Keyframe ease", style = ConcatType.heading, color = ConcatColors.fg) },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                presets.forEach { (name, curve) ->
+                    Box(
+                        Modifier.fillMaxWidth().clip(RoundedCornerShape(Radii.sm))
+                            .clickable { onApply(curve); onDismiss() }
+                            .padding(vertical = 8.dp, horizontal = 12.dp),
+                    ) {
+                        Text(name, style = ConcatType.body, color = ConcatColors.fg)
+                    }
+                }
+            }
+        },
+        confirmButton = {
+            TextButton(onClick = onDismiss) { Text(stringResource(android.R.string.cancel)) }
+        },
+    )
+}
+
 private fun RenameDialog(current: String, onDismiss: () -> Unit, onRename: (String) -> Unit) {
     var name by remember { mutableStateOf(current) }
     AlertDialog(
