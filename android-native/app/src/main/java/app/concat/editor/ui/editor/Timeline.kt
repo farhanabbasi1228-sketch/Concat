@@ -359,7 +359,16 @@ fun Timeline(
                                 is TimelineButton.Cut -> transition(tapped.nextClipId)
                                 is TimelineButton.Mute -> muteTrack(tapped.trackId, tapped.mute)
                                 TimelineButton.Cover -> openCover()
-                                null -> choose(if (hit?.id == currentSelected) null else hit?.id)
+                                null -> {
+                                    choose(if (hit?.id == currentSelected) null else hit?.id)
+                                    // Snap playhead to nearest edge of tapped clip
+                                    if (hit != null) {
+                                        val tapT = timeAt(down.position.x - centre, scale) + playhead
+                                        val dStart = kotlin.math.abs(tapT - hit.start)
+                                        val dEnd = kotlin.math.abs(tapT - hit.end)
+                                        scrub(if (dStart <= dEnd) hit.start else hit.end)
+                                    }
+                                }
                             }
                             return@awaitEachGesture
                         }

@@ -369,8 +369,8 @@ object Commands {
             .put("offsetY", offsetY).put("rotation", rotation)
 
     /** One key on one property ("scale", "offsetX", "offsetY", "rotation", "opacity", "volume"), [at] 0..1 into the clip. */
-    fun setClipKey(clipId: String, property: String, at: Double, value: Double) =
-        op("setClipKey").put("clipId", clipId).put("property", property).put("at", at).put("value", value)
+    fun setClipKey(clipId: String, property: String, at: Double, value: Double, ease: List<Double>? = null) =
+        op("setClipKey").put("clipId", clipId).put("property", property).put("at", at).put("value", value).apply { if (ease != null && ease.size == 4) put("ease", org.json.JSONArray(ease)) }
 
     fun clearClipKey(clipId: String, property: String, at: Double) =
         op("clearClipKey").put("clipId", clipId).put("property", property).put("at", at)
