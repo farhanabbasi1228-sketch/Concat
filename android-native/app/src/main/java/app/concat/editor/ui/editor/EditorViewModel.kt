@@ -95,7 +95,7 @@ class EditorViewModel(application: Application, val path: String) : AndroidViewM
                 _ui.update { it.copy(view = view) }
                 val made = withContext(Dispatchers.IO) { api.engine.preview(path).also { it.refresh() } }
                 preview = made
-                pending?.let { (surface, width, height) -> made.attachSurface(surface, width, height, MODE) }
+                pending?.let { (surface, width, height) -> made.attachSurface(surface, (width * previewScale).toInt().coerceAtLeast(1), (height * previewScale).toInt().coerceAtLeast(1), MODE) }
             } catch (error: CancellationException) {
                 throw error
             } catch (error: Exception) {
@@ -168,9 +168,33 @@ class EditorViewModel(application: Application, val path: String) : AndroidViewM
 
     // -- the preview's surface, from the SurfaceHolder callbacks (main thread) --
 
+    /** Preview proxy scale: 1.0 = full, 0.5 = half, 0.35 = low. */
+    var previewScale: Double = 1.0
+        private set
+
+    fun setPreviewScale(scale: Double) {
+        val clamped = scale.coerceIn(0.25, 1.0)
+        if (clamped == previewScale) return
+        previewScale = clamped
+        pending?.let { (surface, width, height) ->
+            preview?.detachSurface()
+            preview?.attachSurface(
+                surface,
+                (width * previewScale).toInt().coerceAtLeast(1),
+                (height * previewScale).toInt().coerceAtLeast(1),
+                MODE
+            )
+        }
+    }
+
     fun surfaceChanged(surface: Surface, width: Int, height: Int) {
         pending = Triple(surface, width, height)
-        preview?.attachSurface(surface, width, height, MODE)
+        preview?.attachSurface(
+            surface,
+            (width * previewScale).toInt().coerceAtLeast(1),
+            (height * previewScale).toInt().coerceAtLeast(1),
+            MODE
+        )
     }
 
     fun surfaceDestroyed() {

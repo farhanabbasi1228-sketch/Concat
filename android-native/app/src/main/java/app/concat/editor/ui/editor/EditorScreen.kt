@@ -535,6 +535,28 @@ private fun TopBar(
                 }
             }
         }
+        // Proxy quality toggle: Full -> 50% -> 35%
+        Box(
+            Modifier.height(28.dp).clip(RoundedCornerShape(Radii.sm)).border(1.dp, ConcatColors.lineStrong, RoundedCornerShape(Radii.sm))
+                .clickable(onClickLabel = "Preview quality") {
+                    val next = when {
+                        model.previewScale >= 0.99 -> 0.5
+                        model.previewScale >= 0.49 -> 0.35
+                        else -> 1.0
+                    }
+                    model.setPreviewScale(next)
+                }
+                .padding(horizontal = 8.dp),
+            contentAlignment = Alignment.Center,
+        ) {
+            val scaleLabel = when {
+                model.previewScale >= 0.99 -> "Full"
+                model.previewScale >= 0.49 -> "50%"
+                else -> "35%"
+            }
+            Text(scaleLabel, style = ConcatType.badge.copy(fontSize = 11.sp), color = ConcatColors.fg)
+        }
+        Spacer(Modifier.width(Spacing.xs))
         Spacer(Modifier.width(Spacing.sm))
         AccentButton(stringResource(R.string.common_export), onExport, enabled = canExport, height = 32.dp, modifier = Modifier.padding(end = Spacing.xs))
     }
