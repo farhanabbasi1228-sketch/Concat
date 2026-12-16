@@ -34,6 +34,7 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.unit.dp
 import app.concat.editor.api.Clip
+import app.concat.editor.api.keyedValue
 import app.concat.editor.api.ClipBounds
 import app.concat.editor.api.ClipKind
 import app.concat.editor.api.ProjectView
@@ -57,10 +58,10 @@ data class Placement(val scale: Double, val offsetX: Double, val offsetY: Double
         fun at(clip: Clip, position: Double): Placement {
             val f = ((position - clip.start) / clip.duration.coerceAtLeast(1e-6)).coerceIn(0.0, 1.0)
             return Placement(
-                app.concat.editor.api.keyedValue(clip, "scale", clip.scale, f),
-                app.concat.editor.api.keyedValue(clip, "offsetX", clip.offsetX, f),
-                app.concat.editor.api.keyedValue(clip, "offsetY", clip.offsetY, f),
-                app.concat.editor.api.keyedValue(clip, "rotation", clip.rotation, f),
+                keyedValue(clip, "scale", clip.scale, f),
+                keyedValue(clip, "offsetX", clip.offsetX, f),
+                keyedValue(clip, "offsetY", clip.offsetY, f),
+                keyedValue(clip, "rotation", clip.rotation, f),
             )
         }
     }
