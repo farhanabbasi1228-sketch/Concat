@@ -20,6 +20,7 @@ import app.concat.editor.api.ClipBounds
 import app.concat.editor.api.ClipKind
 import app.concat.editor.api.Commands
 import app.concat.editor.api.JobTracker
+import app.concat.editor.api.keyedValue
 import app.concat.editor.api.ProjectView
 import app.concat.editor.api.ShapeCard
 import app.concat.editor.api.errorMessage
@@ -627,8 +628,8 @@ class EditorViewModel(application: Application, val path: String) : AndroidViewM
         val at = ((_ui.value.position - clip.start) / clip.duration).coerceIn(0.0, 1.0)
         val tolerance = 0.5 / ((_ui.value.view?.fps ?: 30.0) * clip.duration)
         val properties = listOf(
-            "scale" to app.concat.editor.api.keyedValue(clip, "scale", clip.scale, at), "offsetX" to app.concat.editor.api.keyedValue(clip, "offsetX", clip.offsetX, at), "offsetY" to app.concat.editor.api.keyedValue(clip, "offsetY", clip.offsetY, at),
-            "rotation" to app.concat.editor.api.keyedValue(clip, "rotation", clip.rotation, at), "opacity" to app.concat.editor.api.keyedValue(clip, "opacity", clip.opacity, at),
+            "scale" to keyedValue(clip, "scale", clip.scale, at), "offsetX" to keyedValue(clip, "offsetX", clip.offsetX, at), "offsetY" to keyedValue(clip, "offsetY", clip.offsetY, at),
+            "rotation" to keyedValue(clip, "rotation", clip.rotation, at), "opacity" to keyedValue(clip, "opacity", clip.opacity, at),
         )
         if (clip.keyedAt(at, tolerance)) {
             val commands = clip.keys.flatMap { (property, ats) ->
