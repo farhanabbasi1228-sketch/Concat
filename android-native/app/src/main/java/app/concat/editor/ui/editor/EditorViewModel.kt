@@ -609,6 +609,21 @@ class EditorViewModel(application: Application, val path: String) : AndroidViewM
      * fractions of the frame, clockwise degrees.
      */
     fun setTransform(clipId: String, scale: Double, offsetX: Double, offsetY: Double, rotation: Double) {
+        val clip = _ui.value.view?.clip(clipId)
+        if (clip != null && clip.keyFrames.isNotEmpty()) {
+            val dur = clip.duration
+            if (dur > 0) {
+                val at = ((_ui.value.position - clip.start) / dur).coerceIn(0.0, 1.0)
+                val cmds = listOf(
+                    Commands.setClipKey(clipId, "scale", at, scale),
+                    Commands.setClipKey(clipId, "offsetX", at, offsetX),
+                    Commands.setClipKey(clipId, "offsetY", at, offsetY),
+                    Commands.setClipKey(clipId, "rotation", at, rotation),
+                )
+                change(t(R.string.phoneEditor_move)) { apply(Commands.batch(cmds)) }
+                return
+            }
+        }
         change(t(R.string.phoneEditor_move)) { apply(Commands.setClipTransform(clipId, scale, offsetX, offsetY, rotation)) }
     }
 
