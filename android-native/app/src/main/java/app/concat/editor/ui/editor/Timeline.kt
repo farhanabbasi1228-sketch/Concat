@@ -946,8 +946,6 @@ private fun DrawScope.drawSelection(measurer: TextMeasurer, clip: Clip, left: Fl
             }
         }
     }
-    // Keyframe diamonds (selected clip only)
-    val kfList = clip.keyFrames["scale"] ?: clip.keyFrames.values.firstOrNull()
     if (!kfList.isNullOrEmpty() && right - left > 20f) {
         val diaR = 5.dp.toPx()
         val cy = row.centre

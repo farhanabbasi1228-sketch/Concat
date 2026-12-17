@@ -301,17 +301,17 @@ fun PreviewOverlay(
             visible(v.clips, currentPosition).forEach { other ->
                 if (other.id != clip.id) {
                     val ob = boxOf(v, other, Placement.at(other, currentPosition), frame, currentBounds)
-                    targetsX += (ob.left / frame.width).toDouble()
-                    targetsX += ((ob.left + ob.right) / 2 / frame.width).toDouble()
-                    targetsX += (ob.right / frame.width).toDouble()
-                    targetsY += (ob.top / frame.height).toDouble()
-                    targetsY += ((ob.top + ob.bottom) / 2 / frame.height).toDouble()
-                    targetsY += (ob.bottom / frame.height).toDouble()
+                    targetsX += ((ob.centre.x - ob.width / 2f) / frame.width).toDouble()
+                    targetsX += (((ob.centre.x - ob.width / 2f) + (ob.centre.x + ob.width / 2f)) / 2 / frame.width).toDouble()
+                    targetsX += ((ob.centre.x + ob.width / 2f) / frame.width).toDouble()
+                    targetsY += ((ob.centre.y - ob.height / 2f) / frame.height).toDouble()
+                    targetsY += (((ob.centre.y - ob.height / 2f) + (ob.centre.y + ob.height / 2f)) / 2 / frame.height).toDouble()
+                    targetsY += ((ob.centre.y + ob.height / 2f) / frame.height).toDouble()
                 }
             }
 
-            val candX = listOf(curBox.left, (curBox.left + curBox.right) / 2, curBox.right)
-            val candY = listOf(curBox.top, (curBox.top + curBox.bottom) / 2, curBox.bottom)
+            val candX = listOf((curBox.centre.x - curBox.width / 2f), ((curBox.centre.x - curBox.width / 2f) + (curBox.centre.x + curBox.width / 2f)) / 2, (curBox.centre.x + curBox.width / 2f))
+            val candY = listOf((curBox.centre.y - curBox.height / 2f), ((curBox.centre.y - curBox.height / 2f) + (curBox.centre.y + curBox.height / 2f)) / 2, (curBox.centre.y + curBox.height / 2f))
             val thresh = snapPx * 2f
 
             var bestDx = Float.MAX_VALUE
@@ -361,8 +361,8 @@ fun PreviewOverlay(
             val bzTop = frame.height * 0.12f
             val bzBottom = frame.height * 0.80f
             val bzRight = frame.width * 0.86f
-            val bad = curBox.left < bzRight && (curBox.bottom > bzBottom || curBox.top < bzTop) ||
-                      curBox.right > bzRight
+            val bad = (curBox.centre.x - curBox.width / 2f) < bzRight && ((curBox.centre.y + curBox.height / 2f) > bzBottom || (curBox.centre.y - curBox.height / 2f) < bzTop) ||
+                      (curBox.centre.x + curBox.width / 2f) > bzRight
             if (bad && !inBadZone) {
                 haptics.performHapticFeedback(HapticFeedbackType.LongPress)
             }
