@@ -74,6 +74,8 @@ import kotlin.math.max
 import kotlin.math.min
 import kotlin.math.roundToInt
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.isActive
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
 /** Where a dragged clip lands: a lane that exists, or a new one above or below them all. */
@@ -384,6 +386,22 @@ fun Timeline(
                             var start = hit.start
                             var row = layout.rowOfTrack(hit.trackId)
                             var lastSnap: Double? = null
+                            var autoDir = 0
+                            var autoSpeed = 0f
+                            val autoScrollJob = scope.launch {
+                                var localPlayhead = currentPosition
+                                while (isActive) {
+                                    if (drag == null) break
+                                    if (autoDir != 0 && autoSpeed > 0f) {
+                                        val step = autoDir * autoSpeed * 0.016
+                                        localPlayhead = (localPlayhead + step).coerceIn(0.0, currentView.duration)
+                                        scrub(localPlayhead)
+                                    } else {
+                                        localPlayhead = currentPosition
+                                    }
+                                    delay(16)
+                                }
+                            }
                             drag = DragPreview(hit.id, start, hit.duration, row, null)
                             while (true) {
                                 val event = awaitPointerEvent()
@@ -400,9 +418,25 @@ fun Timeline(
                                     else -> snapped.first - hit.duration
                                 }.coerceAtLeast(0.0)
                                 row = layout.rowAt(change.position.y).coerceIn(-1, layout.rows.size)
+                                
+                                // Auto-scroll when the finger is near the timeline edge
+                                val w = size.width.toFloat()
+                                val edgeZone = w * 0.12f
+                                val fx = change.position.x
+                                autoDir = when {
+                                    fx < edgeZone -> -1
+                                    fx > w - edgeZone -> 1
+                                    else -> 0
+                                }
+                                autoSpeed = when (autoDir) {
+                                    -1 -> ((1f - fx / edgeZone).coerceIn(0f, 1f)) * 6f
+                                    1 -> ((1f - (w - fx) / edgeZone).coerceIn(0f, 1f)) * 6f
+                                    else -> 0f
+                                }
                                 drag = DragPreview(hit.id, start, hit.duration, row, snapped?.first)
                             }
                             drag = null
+                            autoScrollJob.cancel()
                             val target = when {
                                 row < 0 -> LaneTarget.NewTop
                                 row >= layout.rows.size -> LaneTarget.NewBottom

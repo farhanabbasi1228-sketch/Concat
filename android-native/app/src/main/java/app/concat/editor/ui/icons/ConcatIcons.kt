@@ -286,4 +286,19 @@ object ConcatIcons {
             "angle" to Angle,
         )
     }
+
+    val AddBeat: ImageVector by lazy {
+        glyph(
+            "add-beat",
+            Layer(Paint.Stroked, "M2 12 L5 12 L6.5 9 L8 15 L9.5 11 L12 3 L14.5 15 L16 11 L17.5 12 L22 12"),
+        )
+    }
+
+    val ClearBeat: ImageVector by lazy {
+        glyph(
+            "clear-beat",
+            Layer(Paint.Stroked, "M2 12 L5 12 L6.5 9 L8 15 L9.5 11 L12 3 L14.5 15 L16 11 L17.5 12 L22 12"),
+            Layer(Paint.Stroked, "M4 4 L20 20"),
+        )
+    }
 }
