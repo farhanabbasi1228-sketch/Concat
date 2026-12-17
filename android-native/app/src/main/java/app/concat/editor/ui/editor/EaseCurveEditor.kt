@@ -41,6 +41,10 @@ private val EASE_PRESETS: List<Pair<String, List<Pair<Double, Double>>>> = listO
     "Ease in-out" to listOf(0.42 to 0.0, 0.58 to 1.0),
 )
 
+private object EaseClipboard {
+    var curve: List<Pair<Double, Double>>? = null
+}
+
 @Composable
 private fun EaseChip(label: String, onClick: () -> Unit) {
     Box(
@@ -210,14 +214,28 @@ fun EaseCurveEditor(
                 }
             }
         }
+
         Row(
             Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(top = 8.dp),
             horizontalArrangement = Arrangement.spacedBy(8.dp),
         ) {
+            EaseChip("Copy") { EaseClipboard.curve = points.toList() }
+            EaseChip("Paste") { EaseClipboard.curve?.let { c -> points[0] = c[0]; points[1] = c[1] } }
+            EaseChip("Flip") {
+                val p0 = points[0]; val p1 = points[1]
+                points[0] = (1.0 - p0.first) to p0.second
+                points[1] = (1.0 - p1.first) to p1.second
+            }
+            EaseChip("Invert") {
+                val p0 = points[0]; val p1 = points[1]
+                points[0] = p0.first to (1.0 - p0.second)
+                points[1] = p1.first to (1.0 - p1.second)
+            }
             EaseChip("Reset") {
                 points[0] = 0.42 to 0.0
                 points[1] = 0.58 to 1.0
             }
         }
+
     }
 }

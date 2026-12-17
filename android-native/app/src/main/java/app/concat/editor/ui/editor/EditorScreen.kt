@@ -417,7 +417,7 @@ fun EditorScreen(path: String, session: Int, onClosed: () -> Unit, startTool: St
                         val frac = ((ui.position - clip.start) / clip.duration.coerceAtLeast(1e-6)).coerceIn(0.0, 1.0)
                         val tol = 0.5 / ((view?.fps ?: 30.0) * clip.duration.coerceAtLeast(1e-6))
                         val initialEase: List<Double>? = clip.keyFrames.values.asSequence().flatten()
-                            .firstOrNull { kotlin.math.abs(it.at - frac) <= tol }?.ease?.takeIf { it.size == 4 }
+                            .minByOrNull { kotlin.math.abs(it.at - frac) }?.ease?.takeIf { it.size == 4 }
                         EaseCurveEditor(
                             initial = initialEase,
                             playhead = frac,
@@ -788,7 +788,7 @@ private fun toolsFor(selected: Clip?, menu: Menu, mainTrackId: String?, panel: P
             add(Tool(ConcatIcons.Frame, "End to head", onClick = { m.alignEndToPlayhead() }))
             if (sound) add(Tool(ConcatIcons.AddBeat, "Beat", onClick = { m.addBeat() }))
         if (sound) add(Tool(ConcatIcons.ClearBeat, "Clear beats", onClick = { m.clearBeats() }))
-            if (picture) add(Tool(ConcatIcons.Rotoscope, "Rotoscope", active = panel == Panel.Rotoscope, onClick = { open(Panel.Rotoscope) }))
+            if (picture) add(Tool(ConcatIcons.Rotoscope, "Rotoscope", active = panel == Panel.Rotoscope, onClick = open(Panel.Rotoscope)))
                     if (sound) add(Tool(ConcatIcons.Curves, stringResource(R.string.motion_fade), active = panel == Panel.Fade, onClick = open(Panel.Fade)))
         add(Tool(ConcatIcons.Trash, stringResource(R.string.common_delete), onClick = m::delete))
         add(Tool(ConcatIcons.Copy, stringResource(R.string.studio_duplicate), onClick = m::duplicate))
