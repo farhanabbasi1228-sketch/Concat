@@ -487,12 +487,9 @@ fun EditorScreen(path: String, session: Int, onClosed: () -> Unit, startTool: St
     }
     if (exporting) ExportSheet(model, onDismiss = { exporting = false })
     if (showEase) {
-        EaseDialog(
-            onDismiss = { showEase = false },
-            onApply = { ease ->
-                model.setKeyframeEase(ease)
-                showEase = false
-            },
+        EaseCurveEditor(
+            onApply = { ease -> model.setKeyframeEase(ease) },
+            onClose = { showEase = false },
         )
     }
     if (renaming && view != null) {
