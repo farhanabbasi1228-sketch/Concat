@@ -301,4 +301,12 @@ object ConcatIcons {
             Layer(Paint.Stroked, "M4 4 L20 20"),
         )
     }
+
+    val Rotoscope: ImageVector by lazy {
+        glyph(
+            "rotoscope",
+            Layer(Paint.Stroked, "M4 12 A8 6 0 1 1 20 12 A8 6 0 1 1 4 12 Z"),
+            Layer(Paint.Stroked, "M12 18 L15 21"),
+        )
+    }
 }

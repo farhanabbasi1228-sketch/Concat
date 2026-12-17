@@ -112,7 +112,7 @@ import kotlinx.coroutines.delay
 private enum class Menu { Root, Audio, Text }
 
 /** A tool's options, open above the toolbar. */
-private enum class Panel { Speed, Volume, Opacity, Fade, Crop, Mask, Animation, TextNew, TextEdit, Effects, Filters, Transitions, Aspect, Background, Captions, Speech, Voiceover, Stickers, Cover, Ease }
+private enum class Panel { Speed, Volume, Opacity, Fade, Crop, Mask, Animation, TextNew, TextEdit, Effects, Filters, Transitions, Aspect, Background, Captions, Speech, Voiceover, Stickers, Cover, Ease, Rotoscope }
 
 /** The panels that belong to the selected clip, closed when it is let go. */
 private val CLIP_PANELS = setOf(Panel.Speed, Panel.Volume, Panel.Opacity, Panel.Fade, Panel.Crop, Panel.Mask, Panel.Animation, Panel.TextEdit, Panel.Effects, Panel.Filters)
@@ -386,6 +386,10 @@ fun EditorScreen(path: String, session: Int, onClosed: () -> Unit, startTool: St
                                 Panel.Fade -> selected?.let { FadePanel(it, model::setFades, close) }
                                 Panel.Crop -> selected?.let { CropPanel(it, { patch -> model.setLook(R.string.clipInspector_crop, patch) }, close) }
                                 Panel.Mask -> selected?.let { MaskPanel(it, { patch -> model.setLook(R.string.mask_title, patch) }, close) }
+                    Panel.Rotoscope -> RotoscopePanel(
+                        onApply = { strokes -> model.applyRotoscope(strokes) },
+                        onClose = close,
+                    )
                                 Panel.Animation -> selected?.let { AnimationPanel(it, { patch -> model.setLook(R.string.phoneClipLook_animation, patch) }, close) }
                                 Panel.TextNew -> TextPanel(null, { c, s, col, wt -> model.saveText(null, c, s, col, wt) }, close)
                                 Panel.TextEdit -> selected?.let { clip ->
@@ -784,9 +788,8 @@ private fun toolsFor(selected: Clip?, menu: Menu, mainTrackId: String?, panel: P
             add(Tool(ConcatIcons.Frame, "End to head", onClick = { m.alignEndToPlayhead() }))
             if (sound) add(Tool(ConcatIcons.AddBeat, "Beat", onClick = { m.addBeat() }))
         if (sound) add(Tool(ConcatIcons.ClearBeat, "Clear beats", onClick = { m.clearBeats() }))
-            if (picture) add(Tool(ConcatIcons.MaskCircle, "Remove BG", onClick = { m.removeBackground() }))
-            if (picture) add(Tool(ConcatIcons.Eye, "Restore BG", onClick = { m.restoreBackground() }))
-        if (sound) add(Tool(ConcatIcons.Curves, stringResource(R.string.motion_fade), active = panel == Panel.Fade, onClick = open(Panel.Fade)))
+            if (picture) add(Tool(ConcatIcons.Rotoscope, "Rotoscope", active = panel == Panel.Rotoscope, onClick = { open(Panel.Rotoscope) }))
+                    if (sound) add(Tool(ConcatIcons.Curves, stringResource(R.string.motion_fade), active = panel == Panel.Fade, onClick = open(Panel.Fade)))
         add(Tool(ConcatIcons.Trash, stringResource(R.string.common_delete), onClick = m::delete))
         add(Tool(ConcatIcons.Copy, stringResource(R.string.studio_duplicate), onClick = m::duplicate))
         add(Tool(ConcatIcons.Sparkle, stringResource(R.string.common_effects), active = panel == Panel.Effects, onClick = open(Panel.Effects)))

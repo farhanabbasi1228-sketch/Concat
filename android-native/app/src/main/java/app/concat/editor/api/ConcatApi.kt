@@ -415,4 +415,18 @@ object Commands {
     fun textStyle(content: String, fontSize: Double, color: String, base: JSONObject? = null, fontWeight: Double? = null): JSONObject =
         JSONObject(base?.toString() ?: "{}").put("content", content).put("fontSize", fontSize).put("color", color)
             .apply { if (fontWeight != null) put("fontWeight", fontWeight) }
+
+        /** Sets a custom cutout on the clip: strokes list (each has tool, size, points). */
+        fun setClipCutoutCustom(clipId: String, strokes: JSONArray) =
+            op("setClipCutout").put("clipId", clipId).apply {
+                put("cutout", JSONObject()
+                    .put("mode", "custom")
+                    .put("subject", "auto")
+                    .put("feather", 0.0)
+                    .put("strokes", strokes))
+            }
+
+        /** Adds a single brush stroke to the clip's cutout (append). */
+        fun addCutoutStroke(clipId: String, stroke: JSONObject) =
+            op("addCutoutStroke").put("clipId", clipId).put("stroke", stroke)
 }

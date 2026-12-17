@@ -3,6 +3,7 @@
 
 package app.concat.editor.ui.editor
 
+import org.json.JSONArray
 import android.app.Application
 import androidx.annotation.StringRes
 import app.concat.editor.R
@@ -582,7 +583,19 @@ class EditorViewModel(application: Application, val path: String) : AndroidViewM
     }
 
     /** Cuts the person out of the selected clip; the engine fetches its model the first time. */
-    fun removeBackground() {
+    /** Apply a custom rotoscope polygon as brush strokes on the selected clip. */
+    fun applyRotoscope(strokes: JSONArray) {
+        val clip = selectedClip() ?: return
+        change(t(R.string.phoneEditor_keyframe)) { apply(Commands.setClipCutoutCustom(clip.id, strokes)) }
+    }
+
+    /** Clear the custom cutout from the selected clip. */
+    fun clearRotoscope() {
+        val clip = selectedClip() ?: return
+        change(t(R.string.phoneEditor_keyframe)) { apply(Commands.setClipCutout(clip.id, false)) }
+    }
+
+        fun removeBackground() {
         val clip = selectedClip() ?: return
         change("Remove background") { apply(Commands.setClipCutout(clip.id, true)) }
     }
