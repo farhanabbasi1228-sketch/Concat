@@ -18,6 +18,9 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
+import android.graphics.Paint
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.graphics.nativeCanvas
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
@@ -168,6 +171,9 @@ fun PreviewOverlay(
     val haptics = LocalHapticFeedback.current
     var live by remember { mutableStateOf<Pair<String, Placement>?>(null) }
     var guides by remember { mutableStateOf(Pair(false, false)) }
+    var guideXPx by remember { mutableStateOf<Float?>(null) }
+    var guideYPx by remember { mutableStateOf<Float?>(null) }
+    var inBadZone by remember { mutableStateOf(false) }
     var moving by remember { mutableStateOf(false) }
     val currentView by rememberUpdatedState(view)
     val currentBounds by rememberUpdatedState(bounds)
@@ -281,21 +287,86 @@ fun PreviewOverlay(
                         centre = change.position - grabbed
                         travelled = max(travelled, (change.position - down.position).getDistance())
                     }
-                    // Snap the centre to the frame's middle lines, and square turns.
-                    val snapX = abs(centre.x - frame.width / 2) < snapPx
-                    val snapY = abs(centre.y - frame.height / 2) < snapPx
-                    if (snapX) centre = Offset(frame.width / 2, centre.y)
-                    if (snapY) centre = Offset(centre.x, frame.height / 2)
-                    val square = (rotation / 90.0).roundToInt() * 90.0
-                    if (abs(rotation - square) < 4.0 && (grip == Grip.Corner || twoFingers)) rotation = square
-                    if ((snapX && !snapped.first) || (snapY && !snapped.second)) haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                    snapped = Pair(snapX, snapY)
-                    now = Placement(
-                        scale,
-                        ((centre.x - frame.width / 2) / frame.width).toDouble(),
-                        ((centre.y - frame.height / 2) / frame.height).toDouble(),
-                        rotation,
-                    )
+// -- Smart guides: frame grid + other visible clips' edges/centers --
+            val curPlacement = Placement(
+                scale,
+                ((centre.x - frame.width / 2) / frame.width).toDouble(),
+                ((centre.y - frame.height / 2) / frame.height).toDouble(),
+                rotation,
+            )
+            val curBox = boxOf(v, clip, curPlacement, frame, currentBounds)
+
+            val targetsX = mutableListOf(0.0, 0.25, 0.5, 0.75, 1.0)
+            val targetsY = mutableListOf(0.0, 0.25, 0.5, 0.75, 1.0)
+            visible(v.clips, currentPosition).forEach { other ->
+                if (other.id != clip.id) {
+                    val ob = boxOf(v, other, Placement.at(other, currentPosition), frame, currentBounds)
+                    targetsX += (ob.left / frame.width).toDouble()
+                    targetsX += ((ob.left + ob.right) / 2 / frame.width).toDouble()
+                    targetsX += (ob.right / frame.width).toDouble()
+                    targetsY += (ob.top / frame.height).toDouble()
+                    targetsY += ((ob.top + ob.bottom) / 2 / frame.height).toDouble()
+                    targetsY += (ob.bottom / frame.height).toDouble()
+                }
+            }
+
+            val candX = listOf(curBox.left, (curBox.left + curBox.right) / 2, curBox.right)
+            val candY = listOf(curBox.top, (curBox.top + curBox.bottom) / 2, curBox.bottom)
+            val thresh = snapPx * 2f
+
+            var bestDx = Float.MAX_VALUE
+            var snapDx = 0f
+            var bestGx: Float? = null
+            for (tx in targetsX) {
+                val tpx = (tx * frame.width).toFloat()
+                for (cx in candX) {
+                    val d = abs(cx - tpx)
+                    if (d < bestDx && d < thresh) { bestDx = d; snapDx = tpx - cx; bestGx = tpx }
+                }
+            }
+            var bestDy = Float.MAX_VALUE
+            var snapDy = 0f
+            var bestGy: Float? = null
+            for (ty in targetsY) {
+                val tpx = (ty * frame.height).toFloat()
+                for (cy in candY) {
+                    val d = abs(cy - tpx)
+                    if (d < bestDy && d < thresh) { bestDy = d; snapDy = tpx - cy; bestGy = tpx }
+                }
+            }
+            val snapX = bestGx != null
+            val snapY = bestGy != null
+            if (snapX) centre = Offset(centre.x + snapDx, centre.y)
+            if (snapY) centre = Offset(centre.x, centre.y + snapDy)
+            guideXPx = if (snapX) bestGx else null
+            guideYPx = if (snapY) bestGy else null
+
+            // Square turns
+            val square = (rotation / 90.0).roundToInt() * 90.0
+            if (abs(rotation - square) < 4.0 && (grip == Grip.Corner || twoFingers)) rotation = square
+            if ((snapX && !snapped.first) || (snapY && !snapped.second)) {
+                haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+            }
+            snapped = Pair(snapX, snapY)
+            guides = Pair(snapX, snapY)
+
+            now = Placement(
+                scale,
+                ((centre.x - frame.width / 2) / frame.width).toDouble(),
+                ((centre.y - frame.height / 2) / frame.height).toDouble(),
+                rotation,
+            )
+
+            // -- Bad-zone check (TikTok/Instagram UI overlays) --
+            val bzTop = frame.height * 0.12f
+            val bzBottom = frame.height * 0.80f
+            val bzRight = frame.width * 0.86f
+            val bad = curBox.left < bzRight && (curBox.bottom > bzBottom || curBox.top < bzTop) ||
+                      curBox.right > bzRight
+            if (bad && !inBadZone) {
+                haptics.performHapticFeedback(HapticFeedbackType.LongPress)
+            }
+            inBadZone = bad
                     if (travelled > viewConfiguration.touchSlop) {
                         live = clip.id to now
                         guides = snapped
@@ -332,12 +403,42 @@ fun PreviewOverlay(
                 Size(frame.width - insetX * 2, frame.height - insetY * 2),
                 style = Stroke(1.dp.toPx(), pathEffect = PathEffect.dashPathEffect(floatArrayOf(10f, 8f))),
             )
-            if (guides.first) drawLine(ConcatColors.accent, Offset(frame.width / 2, 0f), Offset(frame.width / 2, frame.height), 1.5.dp.toPx())
-            if (guides.second) drawLine(ConcatColors.accent, Offset(0f, frame.height / 2), Offset(frame.width, frame.height / 2), 1.5.dp.toPx())
+            guideXPx?.let { gx ->
+                drawLine(ConcatColors.accent, Offset(gx, 0f), Offset(gx, frame.height), 1.5.dp.toPx())
+            }
+            guideYPx?.let { gy ->
+                drawLine(ConcatColors.accent, Offset(0f, gy), Offset(frame.width, gy), 1.5.dp.toPx())
+            }
+            
         }
         val clip = view.clip(selected)?.takeIf { it.placeable && position >= it.start && position < it.end } ?: return@Canvas
         val placement = live?.takeIf { it.first == clip.id }?.second ?: Placement.at(clip, currentPosition)
         val box = boxOf(view, clip, placement, frame, bounds)
+        // Bad-zone tint (TikTok/Instagram UI overlays)
+        if (inBadZone) {
+            val red = Color(0xFFFF3B30).copy(alpha = 0.22f)
+            drawRect(red, Offset(0f, 0f), Size(frame.width, frame.height * 0.12f))
+            drawRect(red, Offset(0f, frame.height * 0.80f), Size(frame.width, frame.height * 0.20f))
+            drawRect(red, Offset(frame.width * 0.86f, 0f), Size(frame.width * 0.14f, frame.height))
+        }
+        
+        // Live readout HUD while dragging
+        if (live != null) {
+            val txt = "X %.0f%%  Y %.0f%%  %.0f%%  %.0f°".format(
+                (placement.offsetX + 0.5) * 100,
+                (placement.offsetY + 0.5) * 100,
+                placement.scale * 100,
+                ((placement.rotation % 360 + 540) % 360) - 180,
+            )
+            val tp = Paint().apply { isAntiAlias = true; textSize = 28f; color = android.graphics.Color.WHITE }
+            val tw = tp.measureText(txt)
+            val bw = tw + 40f
+            val bh = 56f
+            val bx = (frame.width - bw) / 2f
+            val by = frame.height * 0.05f
+            drawRoundRect(Color(0xB0000000), Offset(bx, by), Size(bw, bh), CornerRadius(12f, 12f))
+            drawContext.canvas.nativeCanvas.drawText(txt, bx + 20f, by + bh * 0.65f, tp)
+        }
         val alpha = appear.value
         val outline = Path().apply {
             val c = box.corners

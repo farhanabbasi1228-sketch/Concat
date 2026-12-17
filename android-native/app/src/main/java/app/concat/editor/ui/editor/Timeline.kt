@@ -365,7 +365,7 @@ fun Timeline(
                                     if (hit != null) {
                                         val inside = position >= hit.start && position < hit.end
                                         if (!inside) {
-                                            val tapT = timeAt(down.position.x - centre)
+                                            val tapT = timeAt(down.position.x)
                                             val dStart = kotlin.math.abs(tapT - hit.start)
                                             val dEnd = kotlin.math.abs(tapT - hit.end)
                                             scrub(if (dStart <= dEnd) hit.start else hit.end)
@@ -925,6 +925,44 @@ private fun DrawScope.drawSelection(measurer: TextMeasurer, clip: Clip, left: Fl
         if (row.height >= 40.dp.toPx()) {
             drawRoundRect(Color.Black.copy(alpha = 0.65f * alpha), Offset(bx, by), Size(laid.size.width + pad * 2, laid.size.height + 2.dp.toPx()), CornerRadius(4.dp.toPx()))
             drawText(laid, topLeft = Offset(bx + pad, by + 1.dp.toPx()), alpha = alpha)
+        }
+    }
+    // Keyframe diamonds (selected clip only)
+    val kfList = clip.keyFrames["scale"] ?: clip.keyFrames.values.firstOrNull()
+    if (!kfList.isNullOrEmpty() && right - left > 20f) {
+        val diaR = 5.dp.toPx()
+        val cy = row.centre
+        kfList.forEach { kf ->
+            val kx = left + (kf.at * (right - left)).toFloat()
+            if (kx >= left && kx <= right) {
+                val dia = Path()
+                dia.moveTo(kx, cy - diaR)
+                dia.lineTo(kx + diaR, cy)
+                dia.lineTo(kx, cy + diaR)
+                dia.lineTo(kx - diaR, cy)
+                dia.close()
+                drawPath(dia, ConcatColors.accent)
+                drawPath(dia, Color.Black, style = Stroke(1.5f))
+            }
+        }
+    }
+    // Keyframe diamonds (selected clip only)
+    val kfList = clip.keyFrames["scale"] ?: clip.keyFrames.values.firstOrNull()
+    if (!kfList.isNullOrEmpty() && right - left > 20f) {
+        val diaR = 5.dp.toPx()
+        val cy = row.centre
+        kfList.forEach { kf ->
+            val kx = left + (kf.at * (right - left)).toFloat()
+            if (kx >= left && kx <= right) {
+                val dia = Path()
+                dia.moveTo(kx, cy - diaR)
+                dia.lineTo(kx + diaR, cy)
+                dia.lineTo(kx, cy + diaR)
+                dia.lineTo(kx - diaR, cy)
+                dia.close()
+                drawPath(dia, ConcatColors.accent)
+                drawPath(dia, Color.Black, style = Stroke(1.5f))
+            }
         }
     }
 }

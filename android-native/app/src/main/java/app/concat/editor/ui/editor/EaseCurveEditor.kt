@@ -1,7 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 package app.concat.editor.ui.editor
 
-import android.graphics.Paint
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -18,26 +17,23 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateListOf
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.drawscope.Stroke
-import androidx.compose.ui.graphics.nativeCanvas
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import app.concat.editor.ui.components.ToolPanel
-import kotlin.math.abs
 import kotlin.math.hypot
 
-// Two control points (x1,y1) and (x2,y2), each in 0..1 (CSS cubic-bezier style).
 private val EASE_PRESETS: List<Pair<String, List<Pair<Double, Double>>>> = listOf(
     "Linear" to listOf(0.0 to 0.0, 1.0 to 1.0),
     "Ease in" to listOf(0.42 to 0.0, 1.0 to 1.0),
@@ -61,6 +57,8 @@ private fun EaseChip(label: String, onClick: () -> Unit) {
 @Composable
 private fun EaseCurveGraph(
     points: List<Pair<Double, Double>>,
+    playhead: Double?,
+    onScrub: (Double) -> Unit,
     onChange: (Int, Pair<Double, Double>) -> Unit,
 ) {
     val grid = Color(0xFF2A2A2A)
@@ -71,11 +69,30 @@ private fun EaseCurveGraph(
             .height(160.dp)
             .background(Color(0xFF1C1C1E))
             .pointerInput(Unit) {
+                var dragMode = 0 // 0 none, 1 control point, 2 playhead scrub
+                var dragIdx = -1
+
+                detectTapGestures { pos ->
+                    val w = size.width.toFloat()
+                    if (w > 0f) onScrub((pos.x / w).toDouble().coerceIn(0.0, 1.0))
+                }
+            }
+            .pointerInput(Unit) {
+                var dragMode = 0
                 var dragIdx = -1
                 detectDragGestures(
                     onDragStart = { start ->
                         val w = size.width.toFloat()
                         val h = size.height.toFloat()
+                        // Check playhead line first (within 28px)
+                        if (playhead != null) {
+                            val px = playhead.toFloat() * w
+                            if (kotlin.math.abs(px - start.x) < 28f) {
+                                dragMode = 2
+                                return@detectDragGestures
+                            }
+                        }
+                        // Otherwise: nearest control point
                         var best = -1
                         var bestD = Float.MAX_VALUE
                         points.forEachIndexed { i, p ->
@@ -84,18 +101,27 @@ private fun EaseCurveGraph(
                             val d = hypot(cx - start.x, cy - start.y)
                             if (d < bestD) { bestD = d; best = i }
                         }
-                        dragIdx = if (bestD < 48f) best else -1
+                        dragMode = if (bestD < 48f) 1 else 0
+                        dragIdx = best
                     },
-                    onDragEnd = { dragIdx = -1 },
-                    onDragCancel = { dragIdx = -1 },
+                    onDragEnd = { dragMode = 0; dragIdx = -1 },
+                    onDragCancel = { dragMode = 0; dragIdx = -1 },
                     onDrag = { change, _ ->
-                        if (dragIdx in points.indices) {
-                            change.consume()
-                            val w = size.width.toFloat()
-                            val h = size.height.toFloat()
-                            val nx = (change.position.x / w).toDouble().coerceIn(0.0, 1.0)
-                            val ny = (1.0 - change.position.y / h).toDouble().coerceIn(0.0, 1.0)
-                            onChange(dragIdx, nx to ny)
+                        val w = size.width.toFloat()
+                        val h = size.height.toFloat()
+                        when (dragMode) {
+                            2 -> {
+                                change.consume()
+                                onScrub((change.position.x / w).toDouble().coerceIn(0.0, 1.0))
+                            }
+                            1 -> {
+                                if (dragIdx in points.indices) {
+                                    change.consume()
+                                    val nx = (change.position.x / w).toDouble().coerceIn(0.0, 1.0)
+                                    val ny = (1.0 - change.position.y / h).toDouble().coerceIn(0.0, 1.0)
+                                    onChange(dragIdx, nx to ny)
+                                }
+                            }
                         }
                     },
                 )
@@ -112,48 +138,43 @@ private fun EaseCurveGraph(
             // diagonal reference (linear)
             drawLine(Color(0x33FFFFFF), Offset(0f, h), Offset(w, 0f), 1.5f)
 
-            // handle lines from (0,0)/(1,1) corners to control points
+            // control point lines
             val p0 = points[0]
             val p1 = points[1]
-            drawLine(
-                Color(0x66FFFFFF),
-                Offset(0f, h),
-                Offset(p0.first.toFloat() * w, (1.0 - p0.second).toFloat() * h),
-                1.5f,
-            )
-            drawLine(
-                Color(0x66FFFFFF),
-                Offset(w, 0f),
-                Offset(p1.first.toFloat() * w, (1.0 - p1.second).toFloat() * h),
-                1.5f,
-            )
-
-            // bezier curve (cubic from (0,1) to (1,0) in this coordinate system)
-            val path = Path()
             val c1x = p0.first.toFloat() * w
             val c1y = (1.0 - p0.second).toFloat() * h
             val c2x = p1.first.toFloat() * w
             val c2y = (1.0 - p1.second).toFloat() * h
+            drawLine(Color(0x66FFFFFF), Offset(0f, h), Offset(c1x, c1y), 1.5f)
+            drawLine(Color(0x66FFFFFF), Offset(w, 0f), Offset(c2x, c2y), 1.5f)
+
+            // bezier curve
+            val path = Path()
             path.moveTo(0f, h)
             path.cubicTo(c1x, c1y, c2x, c2y, w, 0f)
             drawPath(path, line, style = Stroke(width = 3f))
 
-            // control point handles
+            // control points
             drawCircle(Color.White, 10f, Offset(c1x, c1y))
             drawCircle(line, 6f, Offset(c1x, c1y))
             drawCircle(Color.White, 10f, Offset(c2x, c2y))
             drawCircle(line, 6f, Offset(c2x, c2y))
+
+            // playhead vertical line
+            if (playhead != null) {
+                val px = playhead.toFloat().coerceIn(0f, 1f) * w
+                drawLine(Color.White, Offset(px, 0f), Offset(px, h), 4f)
+                drawCircle(Color.White, 12f, Offset(px, h * 0.5f))
+            }
         }
     }
 }
 
-/**
- * Bottom-panel ease editor: cubic-bezier graph (two draggable control points)
- * with preset chips. Applies [x1, y1, x2, y2] on confirm.
- */
 @Composable
 fun EaseCurveEditor(
     initial: List<Double>? = null,
+    playhead: Double? = null,
+    onScrub: (Double) -> Unit = {},
     onApply: (List<Double>) -> Unit,
     onClose: () -> Unit,
 ) {
@@ -177,7 +198,7 @@ fun EaseCurveEditor(
             onClose()
         },
     ) {
-        EaseCurveGraph(points) { idx, p -> points[idx] = p }
+        EaseCurveGraph(points, playhead, onScrub) { idx, p -> points[idx] = p }
         Row(
             Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(top = 8.dp),
             horizontalArrangement = Arrangement.spacedBy(8.dp),

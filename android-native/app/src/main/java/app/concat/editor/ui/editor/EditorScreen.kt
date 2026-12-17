@@ -112,7 +112,7 @@ import kotlinx.coroutines.delay
 private enum class Menu { Root, Audio, Text }
 
 /** A tool's options, open above the toolbar. */
-private enum class Panel { Speed, Volume, Opacity, Fade, Crop, Mask, Animation, TextNew, TextEdit, Effects, Filters, Transitions, Aspect, Background, Captions, Speech, Voiceover, Stickers, Cover }
+private enum class Panel { Speed, Volume, Opacity, Fade, Crop, Mask, Animation, TextNew, TextEdit, Effects, Filters, Transitions, Aspect, Background, Captions, Speech, Voiceover, Stickers, Cover, Ease }
 
 /** The panels that belong to the selected clip, closed when it is let go. */
 private val CLIP_PANELS = setOf(Panel.Speed, Panel.Volume, Panel.Opacity, Panel.Fade, Panel.Crop, Panel.Mask, Panel.Animation, Panel.TextEdit, Panel.Effects, Panel.Filters)
@@ -170,7 +170,6 @@ fun EditorScreen(path: String, session: Int, onClosed: () -> Unit, startTool: St
     var exporting by remember { mutableStateOf(false) }
     var renaming by remember { mutableStateOf(false) }
     var fullscreen by remember { mutableStateOf(false) }
-    var showEase by remember { mutableStateOf(false) }
     var inlineEdit by remember { mutableStateOf<String?>(null) }
 
     // Pause when the app is covered; save when it is no longer seen.
@@ -322,7 +321,7 @@ fun EditorScreen(path: String, session: Int, onClosed: () -> Unit, startTool: St
                 onRedo = model::redo,
                 onKeyframe = model::toggleKeyframe,
                 onFullscreen = { fullscreen = !fullscreen },
-                onEase = { showEase = true },
+                onEase = { panel = Panel.Ease },
             )
 
             if (!fullscreen) {
@@ -410,6 +409,15 @@ fun EditorScreen(path: String, session: Int, onClosed: () -> Unit, startTool: St
                                     catalogueShelf = Shelf.Transitions
                                 }, onClose = close)
                                 Panel.Aspect -> view?.let { v -> AspectPanel(v, { model.setAspect(it.width, it.height) }, close) }
+                    Panel.Ease -> selected?.let { clip ->
+                        val frac = ((ui.position - clip.start) / clip.duration.coerceAtLeast(1e-6)).coerceIn(0.0, 1.0)
+                        EaseCurveEditor(
+                            playhead = frac,
+                            onScrub = { f -> model.scrubTo(clip.start + f * clip.duration) },
+                            onApply = { ease -> model.setKeyframeEase(ease) },
+                            onClose = close,
+                        )
+                    }
                                 Panel.Background -> BackgroundPanel(model::setBackground, close)
                                 Panel.Cover -> CoverPanel(
                                     ui.cover,
@@ -486,12 +494,6 @@ fun EditorScreen(path: String, session: Int, onClosed: () -> Unit, startTool: St
         CatalogueSheet(shelf, catalogue, model, catalogueAdjust, onDismiss = { catalogueShelf = null })
     }
     if (exporting) ExportSheet(model, onDismiss = { exporting = false })
-    if (showEase) {
-        EaseCurveEditor(
-            onApply = { ease -> model.setKeyframeEase(ease) },
-            onClose = { showEase = false },
-        )
-    }
     if (renaming && view != null) {
         RenameDialog(view.name, onDismiss = { renaming = false }) {
             model.rename(it)
