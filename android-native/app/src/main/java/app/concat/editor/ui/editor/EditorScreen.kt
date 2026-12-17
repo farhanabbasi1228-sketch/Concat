@@ -47,6 +47,8 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
@@ -255,14 +257,7 @@ fun EditorScreen(path: String, session: Int, onClosed: () -> Unit, startTool: St
                 onRename = { renaming = true },
                 onExport = { exporting = true },
                 previewScale = model.previewScale,
-                onCycleScale = {
-                    val next = when {
-                        model.previewScale >= 0.99 -> 0.5
-                        model.previewScale >= 0.49 -> 0.35
-                        else -> 1.0
-                    }
-                    model.setPreviewScale(next)
-                },
+                onSetScale = { scale -> model.setPreviewScale(scale) },
             )
 
             // The preview, letterboxed on the page.
@@ -536,7 +531,7 @@ private fun TopBar(
     onRename: () -> Unit,
     onExport: () -> Unit,
     previewScale: Double,
-    onCycleScale: () -> Unit,
+    onSetScale: (Double) -> Unit,
 ) {
     Row(
         Modifier.fillMaxWidth().height(Dimens.topBar).padding(horizontal = Spacing.xs),
@@ -558,21 +553,33 @@ private fun TopBar(
                 }
             }
         }
-        // Proxy quality toggle: Full -> 50% -> 35%
-        Box(
-            Modifier.height(28.dp).clip(RoundedCornerShape(Radii.sm)).border(1.dp, ConcatColors.lineStrong, RoundedCornerShape(Radii.sm))
-                .clickable(onClickLabel = "Preview quality") {
-                    onCycleScale()
-                }
-                .padding(horizontal = 8.dp),
-            contentAlignment = Alignment.Center,
-        ) {
-            val scaleLabel = when {
-                previewScale >= 0.99 -> "Full"
-                previewScale >= 0.49 -> "50%"
-                else -> "35%"
+        // Proxy quality dropdown: Full / 50% / 35%
+        val scaleLabel = when {
+            previewScale >= 0.99 -> "Full"
+            previewScale >= 0.49 -> "50%"
+            else -> "35%"
+        }
+        var qualityMenu by remember { mutableStateOf(false) }
+        Box {
+            Box(
+                Modifier.height(28.dp).clip(RoundedCornerShape(Radii.sm)).border(1.dp, ConcatColors.lineStrong, RoundedCornerShape(Radii.sm))
+                    .clickable(onClickLabel = "Preview quality") { qualityMenu = true }
+                    .padding(horizontal = 8.dp),
+                contentAlignment = Alignment.Center,
+            ) {
+                Text(scaleLabel, style = ConcatType.badge.copy(fontSize = 11.sp), color = ConcatColors.fg)
             }
-            Text(scaleLabel, style = ConcatType.badge.copy(fontSize = 11.sp), color = ConcatColors.fg)
+            DropdownMenu(expanded = qualityMenu, onDismissRequest = { qualityMenu = false }) {
+                listOf("Full" to 1.0, "50%" to 0.5, "35%" to 0.35).forEach { (label, scale) ->
+                    DropdownMenuItem(
+                        text = { Text(label) },
+                        onClick = {
+                            onSetScale(scale)
+                            qualityMenu = false
+                        },
+                    )
+                }
+            }
         }
         Spacer(Modifier.width(Spacing.xs))
         Spacer(Modifier.width(Spacing.sm))
@@ -596,25 +603,41 @@ private fun Transport(
     onFullscreen: () -> Unit,
     onEase: (() -> Unit)? = null,
 ) {
-    Row(
+    Box(
         Modifier.fillMaxWidth().height(Dimens.transport).padding(horizontal = Spacing.md),
-        verticalAlignment = Alignment.CenterVertically,
     ) {
+        // Left: ease + timestamp
+        Row(Modifier.align(Alignment.CenterStart), verticalAlignment = Alignment.CenterVertically) {
             if (onEase != null) {
                 IconButton(onClick = onEase, enabled = keyframe != null) {
                     ConcatIcon(ConcatIcons.SpeedCurve, tint = if (keyframe == true) ConcatColors.accent else ConcatColors.fg, size = 18.dp)
                 }
             }
-        Text(
-            buildAnnotatedString {
-                withStyle(SpanStyle(color = ConcatColors.fg)) { append(shortTimecode(position)) }
-                withStyle(SpanStyle(color = ConcatColors.fgDim)) { append(" / " + shortTimecode(duration)) }
-            },
-            style = ConcatType.timecode,
-            modifier = Modifier.weight(1f),
-        )
-        IconAction(if (playing) ConcatIcons.Pause else ConcatIcons.Play, stringResource(if (playing) R.string.previewPane_pause else R.string.previewPane_play), onPlay, enabled = duration > 0, size = 24.dp, box = 44.dp)
-        Row(Modifier.weight(1f), horizontalArrangement = Arrangement.End, verticalAlignment = Alignment.CenterVertically) {
+            Text(
+                buildAnnotatedString {
+                    withStyle(SpanStyle(color = ConcatColors.fg)) { append(shortTimecode(position)) }
+                    withStyle(SpanStyle(color = ConcatColors.fgDim)) { append(" / " + shortTimecode(duration)) }
+                },
+                style = ConcatType.timecode,
+            )
+        }
+        // Center: play/pause above the playhead
+        Box(Modifier.align(Alignment.Center)) {
+            IconAction(
+                if (playing) ConcatIcons.Pause else ConcatIcons.Play,
+                stringResource(if (playing) R.string.previewPane_pause else R.string.previewPane_play),
+                onPlay,
+                enabled = duration > 0,
+                size = 24.dp,
+                box = 44.dp,
+            )
+        }
+        // Right: keyframe, undo, redo, fullscreen
+        Row(
+            Modifier.align(Alignment.CenterEnd),
+            horizontalArrangement = Arrangement.End,
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
             if (keyframe != null) {
                 IconAction(
                     if (keyframe) ConcatIcons.KeyframeFilled else ConcatIcons.Keyframe,
@@ -627,8 +650,14 @@ private fun Transport(
             }
             IconAction(ConcatIcons.Undo, stringResource(R.string.studio_undo), onUndo, enabled = canUndo, size = 20.dp, box = 36.dp)
             IconAction(ConcatIcons.Redo, stringResource(R.string.studio_redo), onRedo, enabled = canRedo, size = 20.dp, box = 36.dp)
-            IconAction(ConcatIcons.Maximize, stringResource(if (fullscreen) R.string.phoneEditor_leaveFullScreen else R.string.phoneEditor_fullScreen), onFullscreen, size = 18.dp, box = 36.dp,
-                tint = if (fullscreen) ConcatColors.accent else ConcatColors.fg)
+            IconAction(
+                ConcatIcons.Maximize,
+                stringResource(if (fullscreen) R.string.phoneEditor_leaveFullScreen else R.string.phoneEditor_fullScreen),
+                onFullscreen,
+                size = 18.dp,
+                box = 36.dp,
+                tint = if (fullscreen) ConcatColors.accent else ConcatColors.fg,
+            )
         }
     }
 }

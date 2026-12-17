@@ -363,10 +363,13 @@ fun Timeline(
                                     choose(if (hit?.id == currentSelected) null else hit?.id)
                                     // Snap playhead to nearest edge of tapped clip
                                     if (hit != null) {
-                                        val tapT = timeAt(down.position.x - centre)
-                                        val dStart = kotlin.math.abs(tapT - hit.start)
-                                        val dEnd = kotlin.math.abs(tapT - hit.end)
-                                        scrub(if (dStart <= dEnd) hit.start else hit.end)
+                                        val inside = position >= hit.start && position < hit.end
+                                        if (!inside) {
+                                            val tapT = timeAt(down.position.x - centre)
+                                            val dStart = kotlin.math.abs(tapT - hit.start)
+                                            val dEnd = kotlin.math.abs(tapT - hit.end)
+                                            scrub(if (dStart <= dEnd) hit.start else hit.end)
+                                        }
                                     }
                                 }
                             }
