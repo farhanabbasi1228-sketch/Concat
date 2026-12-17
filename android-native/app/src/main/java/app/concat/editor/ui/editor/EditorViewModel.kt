@@ -661,17 +661,15 @@ class EditorViewModel(application: Application, val path: String) : AndroidViewM
      * where the playhead is, or those keys taken off when it already sits
      * on one.
      */
-    /** Apply an ease curve [x1, y1, x2, y2] to every property keyframe at the playhead. */
+    /** Apply an ease curve [x1, y1, x2, y2] to all keyframes of the selected clip. */
     fun setKeyframeEase(ease: List<Double>) {
         val clip = selectedClip() ?: return
         if (clip.duration <= 0) return
-        val at = ((_ui.value.position - clip.start) / clip.duration).coerceIn(0.0, 1.0)
-        val tolerance = 0.5 / ((_ui.value.view?.fps ?: 30.0) * clip.duration)
         val props = listOf("scale", "offsetX", "offsetY", "rotation", "opacity")
-        val cmds = props.mapNotNull { prop ->
-            val list = clip.keyFrames[prop] ?: return@mapNotNull null
-            val hit = list.firstOrNull { kotlin.math.abs(it.at - at) <= tolerance } ?: return@mapNotNull null
-            Commands.setClipKey(clip.id, prop, hit.at, hit.value, ease)
+        val cmds = props.flatMap { prop ->
+            clip.keyFrames[prop].orEmpty().map { kf ->
+                Commands.setClipKey(clip.id, prop, kf.at, kf.value, ease)
+            }
         }
         if (cmds.isEmpty()) return
         change(t(R.string.phoneEditor_keyframe)) { apply(Commands.batch(cmds)) }

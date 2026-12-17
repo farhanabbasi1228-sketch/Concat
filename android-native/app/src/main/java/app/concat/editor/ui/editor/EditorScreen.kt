@@ -411,7 +411,11 @@ fun EditorScreen(path: String, session: Int, onClosed: () -> Unit, startTool: St
                                 Panel.Aspect -> view?.let { v -> AspectPanel(v, { model.setAspect(it.width, it.height) }, close) }
                     Panel.Ease -> selected?.let { clip ->
                         val frac = ((ui.position - clip.start) / clip.duration.coerceAtLeast(1e-6)).coerceIn(0.0, 1.0)
+                        val tol = 0.5 / ((view?.fps ?: 30.0) * clip.duration.coerceAtLeast(1e-6))
+                        val initialEase: List<Double>? = clip.keyFrames.values.asSequence().flatten()
+                            .firstOrNull { kotlin.math.abs(it.at - frac) <= tol }?.ease?.takeIf { it.size == 4 }
                         EaseCurveEditor(
+                            initial = initialEase,
                             playhead = frac,
                             onScrub = { f -> model.scrubTo(clip.start + f * clip.duration) },
                             onApply = { ease -> model.setKeyframeEase(ease) },
