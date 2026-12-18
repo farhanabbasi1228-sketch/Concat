@@ -143,7 +143,7 @@ fun RotoscopePanel(
                                     val c = model.rotoscopeCursor
                                     val nx = (c.first + dragAmount.x * sensitivity / w).coerceIn(0f, 1f)
                                     val ny = (c.second + dragAmount.y * sensitivity / h).coerceIn(0f, 1f)
-                                    model.setRotoscopeCursor(nx to ny)
+                                    model.moveRotoscopeCursor(nx to ny)
                                 }
                             }
                         }
@@ -215,7 +215,7 @@ fun RotoscopePanel(
             }
             RotChip("Reset") {
                 model.setRotoscope(emptyList(), -1)
-                model.setRotoscopeCursor(0.5f to 0.5f)
+                model.moveRotoscopeCursor(0.5f to 0.5f)
             }
         }
     }

@@ -95,7 +95,7 @@ class EditorViewModel(application: Application, val path: String) : AndroidViewM
     var rotoscopeCursor by mutableStateOf(0.5f to 0.5f)
         private set
 
-    fun setRotoscopeCursor(p: Pair<Float, Float>) {
+    fun moveRotoscopeCursor(p: Pair<Float, Float>) {
         rotoscopeCursor = p.first.coerceIn(0f, 1f) to p.second.coerceIn(0f, 1f)
     }
 
