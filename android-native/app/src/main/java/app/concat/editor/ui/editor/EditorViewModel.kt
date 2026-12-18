@@ -91,6 +91,26 @@ class EditorViewModel(application: Application, val path: String) : AndroidViewM
         rotoscopeSelected = selected
     }
 
+    /** Cursor for placing the next rotoscope point (frame fractions 0..1). */
+    var rotoscopeCursor by mutableStateOf(0.5f to 0.5f)
+        private set
+
+    fun setRotoscopeCursor(p: Pair<Float, Float>) {
+        rotoscopeCursor = p.first.coerceIn(0f, 1f) to p.second.coerceIn(0f, 1f)
+    }
+
+    fun placeRotoscopePoint() {
+        rotoscopePoints = rotoscopePoints + rotoscopeCursor
+        rotoscopeSelected = -1
+    }
+
+    fun undoRotoscopePoint() {
+        if (rotoscopePoints.isNotEmpty()) {
+            rotoscopePoints = rotoscopePoints.dropLast(1)
+            rotoscopeSelected = -1
+        }
+    }
+
     fun clearRotoscopeState() {
         rotoscopePoints = emptyList()
         rotoscopeSelected = -1

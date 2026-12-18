@@ -289,6 +289,7 @@ fun EditorScreen(path: String, session: Int, onClosed: () -> Unit, startTool: St
                             },
                             rotoscopePoints = if (panel == Panel.Rotoscope) model.rotoscopePoints else emptyList(),
                             rotoscopeSelected = if (panel == Panel.Rotoscope) model.rotoscopeSelected else -1,
+                    rotoscopeCursor = if (panel == Panel.Rotoscope) model.rotoscopeCursor else null,
                         )
                         inlineEdit?.let { id ->
                             view.clip(id)?.let { clip ->

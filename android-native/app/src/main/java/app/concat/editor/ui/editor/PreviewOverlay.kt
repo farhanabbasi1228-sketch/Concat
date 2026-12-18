@@ -169,6 +169,7 @@ fun PreviewOverlay(
     modifier: Modifier = Modifier,
     rotoscopePoints: List<Pair<Float, Float>> = emptyList(),
     rotoscopeSelected: Int = -1,
+    rotoscopeCursor: Pair<Float, Float>? = null,
 ) {
     val haptics = LocalHapticFeedback.current
     var live by remember { mutableStateOf<Pair<String, Placement>?>(null) }
@@ -486,6 +487,20 @@ fun PreviewOverlay(
                         drawCircle(if (sel) ConcatColors.accent else Color.White, (if (sel) 8.dp else 5.dp).toPx(), c)
                     }
                 }
+            if (rotoscopeCursor != null) {
+                val cx = rotoscopeCursor.first * frame.width
+                val cy = rotoscopeCursor.second * frame.height
+                if (rotoscopePoints.isNotEmpty()) {
+                    val last = rotoscopePoints.last()
+                    drawLine(ConcatColors.accent.copy(alpha = 0.6f),
+                        Offset(last.first * frame.width, last.second * frame.height),
+                        Offset(cx, cy), 1.5.dp.toPx())
+                }
+                drawCircle(ConcatColors.accent, 10.dp.toPx(), Offset(cx, cy), style = Stroke(2.dp.toPx()))
+                drawLine(ConcatColors.accent, Offset(cx - 14.dp.toPx(), cy), Offset(cx + 14.dp.toPx(), cy), 1.5.dp.toPx())
+                drawLine(ConcatColors.accent, Offset(cx, cy - 14.dp.toPx()), Offset(cx, cy + 14.dp.toPx()), 1.5.dp.toPx())
+            }
+
             }
         }
     }

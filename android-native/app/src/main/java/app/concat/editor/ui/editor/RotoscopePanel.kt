@@ -5,6 +5,7 @@ import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectDragGestures
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -19,7 +20,6 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Slider
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -29,7 +29,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import app.concat.editor.ui.components.ToolPanel
@@ -95,15 +97,9 @@ fun RotoscopePanel(
 ) {
     var sensitivity by remember { mutableStateOf(0.5f) }
 
-    // First cursor point appears in the middle of the preview as soon as the panel opens.
-    LaunchedEffect(Unit) {
-        if (model.rotoscopePoints.isEmpty()) {
-            model.setRotoscope(listOf(0.5f to 0.5f), 0)
-        }
-    }
-
     val points = model.rotoscopePoints
     val selected = model.rotoscopeSelected
+    val cursor = model.rotoscopeCursor
 
     ToolPanel(
         title = "Rotoscope",
@@ -114,7 +110,6 @@ fun RotoscopePanel(
         },
         scroll = false,
     ) {
-        // Sensitivity
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
             Text("Sensitivity", color = Color.White, fontSize = 13.sp)
             Box(Modifier.weight(1f).padding(horizontal = 10.dp)) {
@@ -123,79 +118,104 @@ fun RotoscopePanel(
             Text("%.1f×".format(sensitivity), color = Color.White, fontSize = 12.sp)
         }
 
-        // Trackpad + point chips
         Row(Modifier.fillMaxWidth().padding(top = 6.dp), verticalAlignment = Alignment.Top) {
             Box(
                 Modifier
                     .weight(1f)
-                    .height(150.dp)
+                    .height(170.dp)
                     .clip(RoundedCornerShape(10.dp))
                     .background(Color(0xFF161616))
                     .pointerInput(Unit) {
                         detectDragGestures { change, dragAmount ->
                             change.consume()
-                            val pts = model.rotoscopePoints
-                            val sel = model.rotoscopeSelected
-                            if (sel in pts.indices) {
-                                val w = size.width.toFloat()
-                                val h = size.height.toFloat()
-                                if (w > 0f && h > 0f) {
-                                    val dx = dragAmount.x * sensitivity / w
-                                    val dy = dragAmount.y * sensitivity / h
-                                    val p = pts[sel]
-                                    val newList = pts.toMutableList()
-                                    newList[sel] = ((p.first + dx).coerceIn(0f, 1f)) to ((p.second + dy).coerceIn(0f, 1f))
-                                    model.setRotoscope(newList, sel)
+                            val w = size.width.toFloat()
+                            val h = size.height.toFloat()
+                            if (w > 0f && h > 0f) {
+                                val sel = model.rotoscopeSelected
+                                if (sel in model.rotoscopePoints.indices) {
+                                    val p = model.rotoscopePoints[sel]
+                                    val nx = (p.first + dragAmount.x * sensitivity / w).coerceIn(0f, 1f)
+                                    val ny = (p.second + dragAmount.y * sensitivity / h).coerceIn(0f, 1f)
+                                    val list = model.rotoscopePoints.toMutableList()
+                                    list[sel] = nx to ny
+                                    model.setRotoscope(list, sel)
+                                } else {
+                                    val c = model.rotoscopeCursor
+                                    val nx = (c.first + dragAmount.x * sensitivity / w).coerceIn(0f, 1f)
+                                    val ny = (c.second + dragAmount.y * sensitivity / h).coerceIn(0f, 1f)
+                                    model.setRotoscopeCursor(nx to ny)
                                 }
+                            }
+                        }
+                    }
+                    .pointerInput(Unit) {
+                        detectTapGestures {
+                            val sel = model.rotoscopeSelected
+                            if (sel in model.rotoscopePoints.indices) {
+                                model.setRotoscope(model.rotoscopePoints, -1)
+                            } else {
+                                model.placeRotoscopePoint()
                             }
                         }
                     },
             ) {
-                Canvas(Modifier.fillMaxWidth().height(150.dp)) {
+                Canvas(Modifier.fillMaxWidth().height(170.dp)) {
                     val w = size.width
                     val h = size.height
                     for (i in 1..3) {
                         drawLine(Color(0xFF2A2A2A), Offset(w * i / 4f, 0f), Offset(w * i / 4f, h), 1f)
                         drawLine(Color(0xFF2A2A2A), Offset(0f, h * i / 4f), Offset(w, h * i / 4f), 1f)
                     }
-                    drawLine(Color(0x33FFFFFF), Offset(w / 2, 0f), Offset(w / 2, h), 1.5f)
-                    drawLine(Color(0x33FFFFFF), Offset(0f, h / 2), Offset(w, h / 2), 1.5f)
+                    // cursor crosshair — position of the next point
+                    val cx = cursor.first * w
+                    val cy = cursor.second * h
+                    drawCircle(Color(0xFFFFC740), 9f, Offset(cx, cy), style = Stroke(2f))
+                    drawLine(Color(0xFFFFC740), Offset(cx - 12f, cy), Offset(cx + 12f, cy), 2f)
+                    drawLine(Color(0xFFFFC740), Offset(cx, cy - 12f), Offset(cx, cy + 12f), 2f)
+
+                    // selected point indicator
                     if (selected in points.indices) {
                         val p = points[selected]
                         val c = Offset(p.first * w, p.second * h)
-                        drawCircle(Color(0xFFFFC740), 12f, c)
-                        drawCircle(Color.Black, 5f, c)
+                        drawCircle(Color(0xFFFFC740), 10f, c)
                     }
                 }
+                Text(
+                    "Swipe here to position next point, then tap here to place it",
+                    color = Color(0x99FFFFFF),
+                    fontSize = 12.sp,
+                    textAlign = TextAlign.Center,
+                    modifier = Modifier.align(Alignment.Center).padding(horizontal = 16.dp),
+                )
             }
+
             Column(
-                Modifier.width(64.dp).height(150.dp).padding(start = 6.dp).verticalScroll(rememberScrollState()),
+                Modifier.width(64.dp).height(170.dp).padding(start = 6.dp).verticalScroll(rememberScrollState()),
                 verticalArrangement = Arrangement.spacedBy(4.dp),
             ) {
                 points.forEachIndexed { i, _ ->
                     RotChip(if (i == selected) "● ${i + 1}" else "${i + 1}") {
-                        model.setRotoscope(model.rotoscopePoints, i)
+                        model.setRotoscope(model.rotoscopePoints, if (i == selected) -1 else i)
                     }
                 }
             }
         }
 
-        // Add / remove / reset
         Row(Modifier.fillMaxWidth().padding(top = 6.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            RotChip("+ Point") {
-                val newList = model.rotoscopePoints + (0.5f to 0.5f)
-                model.setRotoscope(newList, newList.lastIndex)
-            }
+            RotChip("Undo") { model.undoRotoscopePoint() }
             RotChip("- Point") {
                 val pts = model.rotoscopePoints
                 val sel = model.rotoscopeSelected
                 if (sel in pts.indices) {
-                    val newList = pts.toMutableList().also { it.removeAt(sel) }
-                    model.setRotoscope(newList, newList.lastIndex)
+                    val list = pts.toMutableList().also { it.removeAt(sel) }
+                    model.setRotoscope(list, -1)
+                } else if (pts.isNotEmpty()) {
+                    model.setRotoscope(pts.dropLast(1), -1)
                 }
             }
             RotChip("Reset") {
-                model.setRotoscope(listOf(0.5f to 0.5f), 0)
+                model.setRotoscope(emptyList(), -1)
+                model.setRotoscopeCursor(0.5f to 0.5f)
             }
         }
     }
