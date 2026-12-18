@@ -67,18 +67,17 @@ private fun EaseCurveGraph(
 ) {
     val grid = Color(0xFF2A2A2A)
     val line = Color(0xFFFFC740)
+    val PAD = 28f
     Box(
         Modifier
             .fillMaxWidth()
-            .height(160.dp)
+            .height(190.dp)
             .background(Color(0xFF1C1C1E))
             .pointerInput(Unit) {
-                var dragMode = 0 // 0 none, 1 control point, 2 playhead scrub
-                var dragIdx = -1
-
                 detectTapGestures { pos ->
                     val w = size.width.toFloat()
-                    if (w > 0f) onScrub((pos.x / w).toDouble().coerceIn(0.0, 1.0))
+                    val w2 = (w - 2 * PAD).coerceAtLeast(1f)
+                    if (w2 > 0f) onScrub(((pos.x - PAD) / w2).toDouble().coerceIn(0.0, 1.0))
                 }
             }
             .pointerInput(Unit) {
@@ -88,24 +87,21 @@ private fun EaseCurveGraph(
                     onDragStart = { start ->
                         val w = size.width.toFloat()
                         val h = size.height.toFloat()
-                        // Check playhead line first (within 28px)
+                        val w2 = (w - 2 * PAD).coerceAtLeast(1f)
+                        val h2 = (h - 2 * PAD).coerceAtLeast(1f)
                         if (playhead != null) {
-                            val px = playhead.toFloat() * w
-                            if (kotlin.math.abs(px - start.x) < 28f) {
-                                dragMode = 2
-                                return@detectDragGestures
-                            }
+                            val px = PAD + playhead.toFloat() * w2
+                            if (kotlin.math.abs(px - start.x) < 28f) { dragMode = 2; return@detectDragGestures }
                         }
-                        // Otherwise: nearest control point
                         var best = -1
                         var bestD = Float.MAX_VALUE
                         points.forEachIndexed { i, p ->
-                            val cx = p.first.toFloat() * w
-                            val cy = (1.0 - p.second).toFloat() * h
+                            val cx = PAD + p.first.toFloat() * w2
+                            val cy = PAD + (1.0 - p.second).toFloat() * h2
                             val d = hypot(cx - start.x, cy - start.y)
                             if (d < bestD) { bestD = d; best = i }
                         }
-                        dragMode = if (bestD < 48f) 1 else 0
+                        dragMode = if (bestD < 60f) 1 else 0
                         dragIdx = best
                     },
                     onDragEnd = { dragMode = 0; dragIdx = -1 },
@@ -113,16 +109,18 @@ private fun EaseCurveGraph(
                     onDrag = { change, _ ->
                         val w = size.width.toFloat()
                         val h = size.height.toFloat()
+                        val w2 = (w - 2 * PAD).coerceAtLeast(1f)
+                        val h2 = (h - 2 * PAD).coerceAtLeast(1f)
                         when (dragMode) {
                             2 -> {
                                 change.consume()
-                                onScrub((change.position.x / w).toDouble().coerceIn(0.0, 1.0))
+                                onScrub(((change.position.x - PAD) / w2).toDouble().coerceIn(0.0, 1.0))
                             }
                             1 -> {
                                 if (dragIdx in points.indices) {
                                     change.consume()
-                                    val nx = (change.position.x / w).toDouble().coerceIn(0.0, 1.0)
-                                    val ny = (1.0 - change.position.y / h).toDouble().coerceIn(0.0, 1.0)
+                                    val nx = ((change.position.x - PAD) / w2).toDouble().coerceIn(0.0, 1.0)
+                                    val ny = (1.0 - (change.position.y - PAD) / h2).toDouble().coerceIn(0.0, 1.0)
                                     onChange(dragIdx, nx to ny)
                                 }
                             }
@@ -131,44 +129,43 @@ private fun EaseCurveGraph(
                 )
             },
     ) {
-        Canvas(Modifier.fillMaxWidth().height(160.dp)) {
+        Canvas(Modifier.fillMaxWidth().height(190.dp)) {
             val w = size.width
             val h = size.height
-            // grid
-            for (i in 1..3) {
-                drawLine(grid, Offset(w * i / 4f, 0f), Offset(w * i / 4f, h), 1f)
-                drawLine(grid, Offset(0f, h * i / 4f), Offset(w, h * i / 4f), 1f)
-            }
-            // diagonal reference (linear)
-            drawLine(Color(0x33FFFFFF), Offset(0f, h), Offset(w, 0f), 1.5f)
+            val w2 = (w - 2 * PAD).coerceAtLeast(1f)
+            val h2 = (h - 2 * PAD).coerceAtLeast(1f)
 
-            // control point lines
+            for (i in 1..3) {
+                drawLine(grid, Offset(PAD + w2 * i / 4f, PAD), Offset(PAD + w2 * i / 4f, PAD + h2), 1f)
+                drawLine(grid, Offset(PAD, PAD + h2 * i / 4f), Offset(PAD + w2, PAD + h2 * i / 4f), 1f)
+            }
+            drawRect(Color(0xFF2A2A2A), Offset(PAD, PAD), androidx.compose.ui.geometry.Size(w2, h2), style = Stroke(2f))
+            drawLine(Color(0x33FFFFFF), Offset(PAD, PAD + h2), Offset(PAD + w2, PAD), 1.5f)
+
             val p0 = points[0]
             val p1 = points[1]
-            val c1x = p0.first.toFloat() * w
-            val c1y = (1.0 - p0.second).toFloat() * h
-            val c2x = p1.first.toFloat() * w
-            val c2y = (1.0 - p1.second).toFloat() * h
-            drawLine(Color(0x66FFFFFF), Offset(0f, h), Offset(c1x, c1y), 1.5f)
-            drawLine(Color(0x66FFFFFF), Offset(w, 0f), Offset(c2x, c2y), 1.5f)
+            val c1x = PAD + p0.first.toFloat() * w2
+            val c1y = PAD + (1.0 - p0.second).toFloat() * h2
+            val c2x = PAD + p1.first.toFloat() * w2
+            val c2y = PAD + (1.0 - p1.second).toFloat() * h2
 
-            // bezier curve
+            drawLine(Color(0x66FFFFFF), Offset(PAD, PAD + h2), Offset(c1x, c1y), 1.5f)
+            drawLine(Color(0x66FFFFFF), Offset(PAD + w2, PAD), Offset(c2x, c2y), 1.5f)
+
             val path = Path()
-            path.moveTo(0f, h)
-            path.cubicTo(c1x, c1y, c2x, c2y, w, 0f)
+            path.moveTo(PAD, PAD + h2)
+            path.cubicTo(c1x, c1y, c2x, c2y, PAD + w2, PAD)
             drawPath(path, line, style = Stroke(width = 3f))
 
-            // control points
-            drawCircle(Color.White, 10f, Offset(c1x, c1y))
-            drawCircle(line, 6f, Offset(c1x, c1y))
-            drawCircle(Color.White, 10f, Offset(c2x, c2y))
-            drawCircle(line, 6f, Offset(c2x, c2y))
+            drawCircle(Color.White, 12f, Offset(c1x, c1y))
+            drawCircle(line, 7f, Offset(c1x, c1y))
+            drawCircle(Color.White, 12f, Offset(c2x, c2y))
+            drawCircle(line, 7f, Offset(c2x, c2y))
 
-            // playhead vertical line
             if (playhead != null) {
-                val px = playhead.toFloat().coerceIn(0f, 1f) * w
-                drawLine(Color.White, Offset(px, 0f), Offset(px, h), 4f)
-                drawCircle(Color.White, 12f, Offset(px, h * 0.5f))
+                val px = PAD + playhead.toFloat().coerceIn(0f, 1f) * w2
+                drawLine(Color.White, Offset(px, PAD), Offset(px, PAD + h2), 4f)
+                drawCircle(Color.White, 12f, Offset(px, PAD + h2 * 0.5f))
             }
         }
     }

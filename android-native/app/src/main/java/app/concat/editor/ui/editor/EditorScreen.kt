@@ -287,6 +287,8 @@ fun EditorScreen(path: String, session: Int, onClosed: () -> Unit, startTool: St
                                 model.pause()
                                 inlineEdit = it
                             },
+                            rotoscopePoints = if (panel == Panel.Rotoscope) model.rotoscopePoints else emptyList(),
+                            rotoscopeSelected = if (panel == Panel.Rotoscope) model.rotoscopeSelected else -1,
                         )
                         inlineEdit?.let { id ->
                             view.clip(id)?.let { clip ->
@@ -387,6 +389,7 @@ fun EditorScreen(path: String, session: Int, onClosed: () -> Unit, startTool: St
                                 Panel.Crop -> selected?.let { CropPanel(it, { patch -> model.setLook(R.string.clipInspector_crop, patch) }, close) }
                                 Panel.Mask -> selected?.let { MaskPanel(it, { patch -> model.setLook(R.string.mask_title, patch) }, close) }
                     Panel.Rotoscope -> RotoscopePanel(
+                        model = model,
                         onApply = { strokes -> model.applyRotoscope(strokes) },
                         onClose = close,
                     )
