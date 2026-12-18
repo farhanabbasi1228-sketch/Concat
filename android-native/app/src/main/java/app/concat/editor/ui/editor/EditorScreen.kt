@@ -254,7 +254,7 @@ fun EditorScreen(path: String, session: Int, onClosed: () -> Unit, startTool: St
                 canExport = view != null && view.clips.isNotEmpty(),
                 onClose = { model.close(onClosed) },
                 onRename = { renaming = true },
-                onExport = { exporting = true },
+                onExport = { model.cancelPreviewCutout(); exporting = true },
                 previewScale = model.previewScale,
                 onSetScale = { scale -> model.setPreviewScale(scale) },
             )

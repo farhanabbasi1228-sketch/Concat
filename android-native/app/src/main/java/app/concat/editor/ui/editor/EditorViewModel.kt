@@ -634,6 +634,16 @@ class EditorViewModel(application: Application, val path: String) : AndroidViewM
      * Runs a tiny background export so the engine finds the cutout masks, then nudges the
      * playhead so the preview redraws with the cutout visible.
      */
+    /** Cancels the background cutout mini-export, if one is running. */
+    fun cancelPreviewCutout() {
+        val job = cutoutJob ?: return
+        cutoutJob = null
+        cutoutProgress = null
+        viewModelScope.launch {
+            try { api.exportCancel(job) } catch (_: Exception) {}
+        }
+    }
+
     fun previewCutout() {
         val clip = selectedClip() ?: return
         if (cutoutJob != null) return
@@ -642,10 +652,34 @@ class EditorViewModel(application: Application, val path: String) : AndroidViewM
         say("Analysing cutout...")
         viewModelScope.launch {
             try {
-                val job = api.exportRun(path, out, 64, 64, 51, "ultrafast", 1)
+                val proj = _ui.value.view
+            val ew = (proj?.width ?: 1080) / 2
+            val eh = (proj?.height ?: 1920) / 2
+            val job = api.exportRun(path, out, ew, eh, 28, "ultrafast", (proj?.fps ?: 30.0).toInt())
                 cutoutJob = job
+                launch {
+                    delay(180_000)
+                    if (cutoutJob == job) {
+                        cutoutJob = null
+                        cutoutProgress = null
+                        try { api.exportCancel(job) } catch (_: Exception) {}
+                        say("Cutout analysis timed out")
+                    }
+                }
                 api.events.collect { ev ->
                     if (ev is ApiEvent.Analysing && ev.what == "cutout") {
+                        Log.d(TAG, "cutout progress: ${ev.fraction}")
+                        if (ev.fraction >= 0.99) {
+                            cutoutProgress = null
+                            cutoutJob = null
+                            try { api.exportCancel(job) } catch (_: Exception) {}
+                            try { File(out).delete() } catch (_: Exception) {}
+                            val cur = _ui.value.position
+                            scrubTo(cur + 0.001)
+                            scrubTo(cur)
+                            say("Cutout ready")
+                            throw CancellationException("cutout done")
+                        }
                         cutoutProgress = ev.fraction.toFloat()
                         if (ev.fraction >= 1.0) {
                             cutoutProgress = null
