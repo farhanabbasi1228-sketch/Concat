@@ -167,6 +167,8 @@ fun PreviewOverlay(
     onCommit: (clipId: String, placement: Placement) -> Unit,
     onEditText: (clipId: String) -> Unit,
     modifier: Modifier = Modifier,
+    rotoscopePoints: List<Pair<Float, Float>> = emptyList(),
+    rotoscopeSelected: Int = -1,
 ) {
     val haptics = LocalHapticFeedback.current
     var live by remember { mutableStateOf<Pair<String, Placement>?>(null) }
@@ -463,6 +465,27 @@ fun PreviewOverlay(
         translate(handle.x - g / 2, handle.y - g / 2) {
             rotate(box.degrees, Offset(g / 2, g / 2)) {
                 with(rotateGlyph) { draw(Size(g, g), alpha = alpha, colorFilter = ColorFilter.tint(ConcatColors.onAccent)) }
+                // Rotoscope polygon overlay
+                if (rotoscopePoints.isNotEmpty()) {
+                    for (i in 1 until rotoscopePoints.size) {
+                        val a = rotoscopePoints[i - 1]; val b = rotoscopePoints[i]
+                        drawLine(ConcatColors.accent,
+                            Offset(a.first * frame.width, a.second * frame.height),
+                            Offset(b.first * frame.width, b.second * frame.height), 2.5.dp.toPx())
+                    }
+                    if (rotoscopePoints.size >= 3) {
+                        val a = rotoscopePoints.last(); val b = rotoscopePoints.first()
+                        drawLine(ConcatColors.accent.copy(alpha = 0.5f),
+                            Offset(a.first * frame.width, a.second * frame.height),
+                            Offset(b.first * frame.width, b.second * frame.height), 1.5.dp.toPx())
+                    }
+                    rotoscopePoints.forEachIndexed { i, pt ->
+                        val c = Offset(pt.first * frame.width, pt.second * frame.height)
+                        val sel = i == rotoscopeSelected
+                        drawCircle(Color.Black.copy(alpha = 0.5f), (if (sel) 10.dp else 7.dp).toPx(), c)
+                        drawCircle(if (sel) ConcatColors.accent else Color.White, (if (sel) 8.dp else 5.dp).toPx(), c)
+                    }
+                }
             }
         }
     }

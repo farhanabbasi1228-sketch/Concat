@@ -4,6 +4,9 @@
 package app.concat.editor.ui.editor
 
 import org.json.JSONArray
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import android.app.Application
 import androidx.annotation.StringRes
 import app.concat.editor.R
@@ -77,6 +80,22 @@ class EditorViewModel(application: Application, val path: String) : AndroidViewM
     private val app = application.concat
     private val api = app.api
     private val _ui = MutableStateFlow(EditorUi())
+    /** Live rotoscope polygon points (frame fractions 0..1) and selected index. */
+    var rotoscopePoints by mutableStateOf(listOf<Pair<Float, Float>>())
+        private set
+    var rotoscopeSelected by mutableStateOf(-1)
+        private set
+
+    fun setRotoscope(points: List<Pair<Float, Float>>, selected: Int) {
+        rotoscopePoints = points
+        rotoscopeSelected = selected
+    }
+
+    fun clearRotoscopeState() {
+        rotoscopePoints = emptyList()
+        rotoscopeSelected = -1
+    }
+
     val ui: StateFlow<EditorUi> = _ui
     val exports get() = app.exports
     val models get() = app.models
