@@ -22,6 +22,7 @@ import androidx.lifecycle.viewModelScope
 import app.concat.editor.api.AppliedEffect
 import app.concat.editor.api.ClipBounds
 import app.concat.editor.api.ClipKind
+import app.concat.editor.api.ApiEvent
 import app.concat.editor.api.Commands
 import app.concat.editor.api.JobTracker
 import app.concat.editor.api.keyedValue
@@ -623,9 +624,57 @@ class EditorViewModel(application: Application, val path: String) : AndroidViewM
 
     /** Cuts the person out of the selected clip; the engine fetches its model the first time. */
     /** Apply a custom rotoscope polygon as brush strokes on the selected clip. */
+    /** Progress of the background cutout analysis (0..1), null when idle. */
+    var cutoutProgress by mutableStateOf<Float?>(null)
+        private set
+
+    private var cutoutJob: String? = null
+
+    /**
+     * Runs a tiny background export so the engine finds the cutout masks, then nudges the
+     * playhead so the preview redraws with the cutout visible.
+     */
+    fun previewCutout() {
+        val clip = selectedClip() ?: return
+        if (cutoutJob != null) return
+        val out = File(getApplication<Application>().cacheDir, "cutout-preview.mp4").absolutePath
+        cutoutProgress = 0f
+        say("Analysing cutout...")
+        viewModelScope.launch {
+            try {
+                val job = api.exportRun(path, out, 64, 64, 51, "ultrafast", 1)
+                cutoutJob = job
+                api.events.collect { ev ->
+                    if (ev is ApiEvent.Analysing && ev.what == "cutout") {
+                        cutoutProgress = ev.fraction.toFloat()
+                        if (ev.fraction >= 1.0) {
+                            cutoutProgress = null
+                            cutoutJob = null
+                            try { api.exportCancel(job) } catch (_: Exception) {}
+                            try { File(out).delete() } catch (_: Exception) {}
+                            val cur = _ui.value.position
+                            scrubTo(cur + 0.001)
+                            scrubTo(cur)
+                            say("Cutout ready")
+                            throw CancellationException("cutout done")
+                        }
+                    }
+                }
+            } catch (_: CancellationException) {
+                // expected when analysis completes
+            } catch (e: Exception) {
+                cutoutProgress = null
+                cutoutJob = null
+                Log.w(TAG, "previewCutout failed", e)
+            }
+        }
+    }
+
+    /** Apply a custom rotoscope polygon as brush strokes on the selected clip, then run cutout analysis. */
     fun applyRotoscope(strokes: JSONArray) {
         val clip = selectedClip() ?: return
         change(t(R.string.phoneEditor_keyframe)) { apply(Commands.setClipCutoutCustom(clip.id, strokes)) }
+        previewCutout()
     }
 
     /** Clear the custom cutout from the selected clip. */
