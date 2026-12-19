@@ -323,7 +323,7 @@ impl Cutouts {
         progress(Progress::Analysing(0.0));
         if request.subject == Subject::Strokes {
             let (mw, mh) = request.media_size;
-            let blank = Mask::filled(mw.max(1) as usize, mh.max(1) as usize, 0);
+            let blank = Mask::filled(mw.max(1), mh.max(1), 0);
             for run in runs(&wanted, step_ms) {
                 for at in run {
                     if job.cancelled() {
