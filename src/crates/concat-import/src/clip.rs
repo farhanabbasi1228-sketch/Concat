@@ -454,6 +454,7 @@ fn cutout(build: &mut Build, place: &str, value: &Value, kept: &mut Kept) -> Cut
     let subject = match c.str("subject") {
         None | Some("auto") => Subject::Auto,
         Some("person") => Subject::Person,
+        Some("strokes") => Subject::Strokes,
         Some("object") => Subject::Object,
         Some(other) => Subject::Unknown(build.raw(&Value::String(other.to_owned()))),
     };

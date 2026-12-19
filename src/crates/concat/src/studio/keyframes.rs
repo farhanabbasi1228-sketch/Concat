@@ -1350,6 +1350,7 @@ impl Studio {
             cutout_subject: cutout.map_or(0, |cutout| match cutout.subject {
                 model::Subject::Person => 1,
                 model::Subject::Object => 2,
+                model::Subject::Strokes => 0,
                 model::Subject::Auto | model::Subject::Unknown(_) => 0,
             }),
             cutout_progress: analysis.map(|(_, fraction)| fraction).unwrap_or(-1.0),

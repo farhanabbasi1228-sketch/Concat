@@ -70,13 +70,17 @@ private fun buildStrokes(pts: List<Pair<Float, Float>>): JSONArray {
         while (i + 1 < xs.size) {
             val x0 = xs[i]; val x1 = xs[i + 1]
             if (x1 - x0 > 0.002f) {
+                val steps = ((x1 - x0) / 0.008f).toInt().coerceAtLeast(1)
+                val scanPts = JSONArray()
+                for (s in 0..steps) {
+                    val xx = x0 + (x1 - x0) * s / steps
+                    scanPts.put(JSONArray().put(xx.toDouble()).put(y.toDouble()))
+                }
                 arr.put(
                     JSONObject()
                         .put("tool", "brush")
-                        .put("size", (rowH * 2.0).toDouble())
-                        .put("points", JSONArray()
-                            .put(JSONArray().put(x0.toDouble()).put(y.toDouble()))
-                            .put(JSONArray().put(x1.toDouble()).put(y.toDouble())))
+                        .put("size", 0.05)
+                        .put("points", scanPts)
                 )
             }
             i += 2

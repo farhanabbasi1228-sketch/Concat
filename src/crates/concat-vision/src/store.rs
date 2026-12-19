@@ -53,6 +53,7 @@ pub fn subject_key(subject: &Subject) -> &'static str {
         Subject::Auto => "auto",
         Subject::Person => "person",
         Subject::Object => "object",
+        Subject::Strokes => "strokes",
         Subject::Unknown(_) => "other",
     }
 }

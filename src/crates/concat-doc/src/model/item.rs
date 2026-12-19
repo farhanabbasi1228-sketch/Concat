@@ -436,6 +436,8 @@ pub enum Subject {
     Person,
     /// The object model, always.
     Object,
+    /// No model: the strokes alone make the mask.
+    Strokes,
     /// A subject this build does not know.
     Unknown(Raw),
 }

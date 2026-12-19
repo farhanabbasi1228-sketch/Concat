@@ -32,6 +32,7 @@ fn subject_key(subject: &Subject) -> &str {
         Subject::Auto => "auto",
         Subject::Person => "person",
         Subject::Object => "object",
+        Subject::Strokes => "strokes",
         Subject::Unknown(raw) => raw.as_str(),
     }
 }

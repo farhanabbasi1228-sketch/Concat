@@ -2500,6 +2500,7 @@ fn subject(subject: Subject) -> m::Subject {
         Subject::Auto => m::Subject::Auto,
         Subject::Person => m::Subject::Person,
         Subject::Object => m::Subject::Object,
+        Subject::Strokes => m::Subject::Strokes,
     }
 }
 

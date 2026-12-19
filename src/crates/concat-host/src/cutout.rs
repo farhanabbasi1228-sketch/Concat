@@ -33,7 +33,7 @@ use concat_doc::model::{Model, Subject};
 use concat_export::ClipKind;
 use concat_media::{DecodeOptions, Decoder, FrameSource};
 use concat_vision::segment::Kind;
-use concat_vision::{MASK_RATE, MaskStore, ModelId, Segmenter, mask_dir, models};
+use concat_vision::{MASK_RATE, Mask, MaskStore, ModelId, Segmenter, mask_dir, models};
 
 use crate::jobs::{SingleFlight, Tripwire};
 
@@ -226,7 +226,7 @@ impl Cutouts {
             (_, None) => false,
             (Subject::Person, Some(model)) => model == ModelId::Object.name(),
             (Subject::Object, Some(model)) => model != ModelId::Object.name(),
-            (Subject::Auto | Subject::Unknown(_), _) => false,
+            (Subject::Auto | Subject::Unknown(_) | Subject::Strokes, _) => false,
         };
         if stale {
             return usize::MAX;
@@ -262,6 +262,7 @@ impl Cutouts {
         let mut segmenter = match &request.subject {
             Subject::Person => Some(self.person_or_selfie(&cancel, progress)?),
             Subject::Object => Some(self.downloaded(ModelId::Object, &cancel, progress)?),
+            Subject::Strokes => None,
             Subject::Auto | Subject::Unknown(_) => match store.model() {
                 Some(model) if model == ModelId::Object.name() => {
                     Some(self.downloaded(ModelId::Object, &cancel, progress)?)
@@ -324,7 +325,7 @@ impl Cutouts {
             let (mw, mh) = request.media_size;
             let blank = Mask::filled(mw.max(1) as usize, mh.max(1) as usize, 0);
             for run in runs(&wanted, step_ms) {
-                for &at in run {
+                for at in run {
                     if job.cancelled() {
                         return Err(Halt::Cancelled);
                     }
