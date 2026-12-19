@@ -638,7 +638,7 @@ pub fn track_polygon(
     let count = (to_ms - from_ms) / step + 1;
     let options = DecodeOptions::default()
         .starting_at(Rational::new(from_ms as i64, 1000))
-        .at_rate(FrameRate::new(Rational::new(MASK_RATE as i64, 1), 1))
+        .at_rate(FrameRate::new(Rational::new(MASK_RATE as i64, 1)))
         .limited_to(count);
     let mut decoder = Decoder::open(media_path, &options).map_err(|error| error.to_string())?;
     let poly: Vec<(f32, f32)> = polygon.iter().map(|p| (p[0], p[1])).collect();
