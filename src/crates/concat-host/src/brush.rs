@@ -31,6 +31,7 @@ use concat_core::time::{FrameRate, Rational};
 use concat_doc::model::{BrushTool, CutoutMode, Model, Stroke, Subject};
 use concat_export::ClipKind;
 use concat_media::{DecodeOptions, Decoder, FrameSource};
+use concat_vision::stabilize::track::{Gray, Pyramid};
 use concat_vision::{
     Brush, Embedding, MASK_RATE, Mask, MaskStore, ModelId, mask_dir, models, region_dir,
 };
@@ -96,6 +97,41 @@ const BACKWARD_CHUNK: usize = 8;
 /// A frame read lately: its media and source millisecond, and what the
 /// encoder made of it.
 type Read = ((String, u64), Arc<Embedding>);
+
+/// Intersection over union of two region masks (both are REGION_SIZE squares).
+fn iou(a: &Mask, b: &Mask) -> f32 {
+    let w = a.width().min(b.width()) as usize;
+    let h = a.height().min(b.height()) as usize;
+    let (ab, bb) = (a.bytes(), b.bytes());
+    let (mut inter, mut uni) = (0u32, 0u32);
+    for y in 0..h {
+        for x in 0..w {
+            let pa = ab[y * a.width() as usize + x] >= 128;
+            let pb = bb[y * b.width() as usize + x] >= 128;
+            if pa && pb { inter += 1; }
+            if pa || pb { uni += 1; }
+        }
+    }
+    if uni == 0 { 0.0 } else { inter as f32 / uni as f32 }
+}
+
+/// Moves the prompt points by KLT from the previous tick frame to this one.
+fn klt_update(prev: &mut Option<Pyramid>, pts: &mut Vec<[f64; 2]>, frame: &Frame) {
+    let gray = Gray::of_frame(frame);
+    let (w, h) = (gray.width as f64, gray.height as f64);
+    let pyr = Pyramid::of(gray);
+    if let Some(prev) = prev.as_ref() {
+        for p in pts.iter_mut() {
+            let fx = (p[0] * w) as f32;
+            let fy = (p[1] * h) as f32;
+            if let Some((nx, ny)) = prev.flow(&pyr, (fx, fy)) {
+                p[0] = (nx as f64 / w).clamp(0.0, 1.0);
+                p[1] = (ny as f64 / h).clamp(0.0, 1.0);
+            }
+        }
+    }
+    *prev = Some(pyr);
+}
 
 /// The brush service: the model, loaded once, and the one-job slot.
 pub struct Brushes {
@@ -199,6 +235,8 @@ impl Brushes {
         let _wire = Tripwire::arm(&request.dir());
         let mut store = MaskStore::open(&request.dir());
         let brush = self.brush(&cancel, progress)?;
+        let mut pts: Vec<[f64; 2]> = request.stroke.points.clone();
+        let mut prev_pyr: Option<Pyramid> = None;
         progress(Progress::Analysing(0.0));
 
         let (width, height) = Brush::input_size(request.media_size.0, request.media_size.1);
@@ -232,8 +270,9 @@ impl Brushes {
                 return Err(Halt::Cancelled);
             }
             let embedding = self.embed(&brush, &request.media_path, seed_ms, &frame)?;
-            let region = brush.region(&embedding, &request.stroke.points)?;
+            let region = brush.region(&embedding, &pts)?;
             store.put(seed_ms, &region)?;
+            prev_pyr = Some(Pyramid::of(Gray::of_frame(&frame)));
         }
         if request.still {
             progress(Progress::Analysing(1.0));
@@ -271,6 +310,7 @@ impl Brushes {
                     done += run.len() - index;
                     break;
                 };
+                klt_update(&mut prev_pyr, &mut pts, &frame);
                 let embedding = self.embed(&brush, &request.media_path, millis, &frame)?;
                 match brush.track(&embedding, &previous)? {
                     Some(region) => {
@@ -280,14 +320,27 @@ impl Brushes {
                         progress(Progress::Analysing(done as f32 / total as f32));
                     }
                     None => {
-                        lost_after(&mut store, &run[index..])?;
-                        done += run.len() - index;
-                        break;
+                        // Re-seed on this frame with the stroke's own points; if the
+                        // fresh region overlaps the previous one, accept it. Otherwise
+                        // carry the last good region forward instead of blanking the clip.
+                        match brush.region(&embedding, &pts) {
+                            Ok(fresh) if iou(&fresh, &previous) >= 0.05 => {
+                                store.put(millis, &fresh)?;
+                                previous = Arc::new(fresh);
+                            }
+                            _ => {
+                                store.put(millis, &previous)?;
+                            }
+                        }
+                        done += 1;
+                        progress(Progress::Analysing(done as f32 / total as f32));
                     }
                 }
             }
         }
 
+        pts = request.stroke.points.clone();
+        prev_pyr = None;
         let backward: Vec<u64> = wanted.iter().copied().filter(|&m| m < seed_ms).collect();
         for run in runs(&backward, step) {
             // Nearest the seed first: the run's tail, in chunks, each
@@ -321,8 +374,12 @@ impl Brushes {
                             progress(Progress::Analysing(done as f32 / total as f32));
                         }
                         None => {
-                            lost = true;
-                            break;
+                            match brush.region(&embedding, &pts) {
+                                Ok(fresh) if iou(&fresh, &previous) >= 0.05 => { store.put(millis, &fresh)?; }
+                                _ => { store.put(millis, &previous)?; }
+                            }
+                            done += 1;
+                            progress(Progress::Analysing(done as f32 / total as f32));
                         }
                     }
                 }

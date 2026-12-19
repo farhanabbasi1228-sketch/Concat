@@ -150,7 +150,7 @@ impl Brush {
     pub fn track(&self, embedding: &Embedding, previous: &Mask) -> Result<Option<Mask>, String> {
         /// Below this much overlap with the region before, the thing is
         /// lost rather than moved.
-        const STILL_IT: f32 = 0.25;
+        const STILL_IT: f32 = 0.10;
         let prompts = interior_points(previous);
         if prompts.is_empty() {
             return Ok(None);
@@ -255,12 +255,25 @@ fn interior_points(region: &Mask) -> Vec<[f64; 2]> {
     const AT_MOST: usize = 9;
     let (width, height) = (region.width() as usize, region.height() as usize);
     let bytes = region.bytes();
-    let sure: Vec<(usize, usize)> = (0..height)
+    let mut sure: Vec<(usize, usize)> = (0..height)
         .flat_map(|y| (0..width).map(move |x| (x, y)))
         .filter(|&(x, y)| bytes[y * width + x] >= INSIDE)
         .collect();
     if sure.is_empty() {
-        return Vec::new();
+        // A soft mask (probabilities, not 0/255) may have no pixel at 230:
+        // fall back to the brightest half of it.
+        let max = bytes.iter().copied().max().unwrap_or(0);
+        if max == 0 {
+            return Vec::new();
+        }
+        let cut = (max / 2).max(1);
+        sure = (0..height)
+            .flat_map(|y| (0..width).map(move |x| (x, y)))
+            .filter(|&(x, y)| bytes[y * width + x] >= cut)
+            .collect();
+        if sure.is_empty() {
+            return Vec::new();
+        }
     }
     // The region's box, cut into a grid; the sure pixel nearest each
     // cell's centre is a prompt, so the prompts cover the thing rather

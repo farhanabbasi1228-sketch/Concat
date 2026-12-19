@@ -57,8 +57,13 @@ internal fun buildSmartStroke(pts: List<Pair<Float, Float>>): JSONArray {
         }
         if (c) inside.add(x to y)
     }
-    if (inside.isEmpty()) inside.add((pts[0].first + pts[1].first) / 2f to (pts[0].second + pts[1].second) / 2f)
-    val chosen = if (inside.size <= 16) inside else (0 until 16).map { inside[it * inside.size / 16] }
+    val cx = pts.map { it.first }.average().toFloat()
+    val cy = pts.map { it.second }.average().toFloat()
+    if (inside.isEmpty()) inside.add(cx to cy)
+    // Prefer the grid points nearest the centroid — those are surely on the subject,
+    // not on the background corners of a rough polygon.
+    val sorted = inside.sortedBy { p -> (p.first - cx) * (p.first - cx) + (p.second - cy) * (p.second - cy) }
+    val chosen = sorted.take(16)
     val pj = JSONArray()
     chosen.forEach { (x, y) -> pj.put(JSONArray().put(x.toDouble()).put(y.toDouble())) }
     arr.put(JSONObject().put("tool", "smartBrush").put("size", 0.01).put("at", 0).put("points", pj))
