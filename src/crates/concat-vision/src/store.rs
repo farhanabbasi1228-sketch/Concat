@@ -242,7 +242,7 @@ impl MaskStore {
                 let active: Vec<Stroke> = cutout.strokes.iter()
                     .filter(|s| match s.at {
                         None => true,
-                        Some(tick) => (tick.0 as f64 - millis as f64).abs() <= 50.0,
+                        Some(tick) => tick == concat_doc::time::Tick::new(millis as i64),
                     })
                     .cloned()
                     .collect();
