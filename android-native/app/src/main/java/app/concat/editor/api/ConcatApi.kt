@@ -421,7 +421,7 @@ object Commands {
             op("setClipCutout").put("clipId", clipId).apply {
                 put("cutout", JSONObject()
                     .put("mode", "custom")
-                    .put("subject", "object")
+                    .put("subject", "strokes")
                     .put("feather", 0.0)
                     .put("strokes", strokes))
             }

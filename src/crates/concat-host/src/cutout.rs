@@ -320,6 +320,22 @@ impl Cutouts {
         let step_ms = 1000 / u64::from(MASK_RATE);
         let mut done = 0usize;
         progress(Progress::Analysing(0.0));
+        if request.subject == Subject::Strokes {
+            let (mw, mh) = request.media_size;
+            let blank = Mask::filled(mw.max(1) as usize, mh.max(1) as usize, 0);
+            for run in runs(&wanted, step_ms) {
+                for &at in run {
+                    if job.cancelled() {
+                        return Err(Halt::Cancelled);
+                    }
+                    store.put(at, &blank)?;
+                    done += 1;
+                    progress(Progress::Analysing(done as f32 / total as f32));
+                }
+            }
+            progress(Progress::Analysing(1.0));
+            return Ok(done);
+        }
 
         // Each unbroken run of missing instants is one pass of a decoder
         // paced to the analysis grid, so no frame is sought twice, and one

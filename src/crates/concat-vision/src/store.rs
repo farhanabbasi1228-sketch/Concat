@@ -238,7 +238,16 @@ impl MaskStore {
                         .find(|(key, _)| *key == strokes::stroke_key(stroke))
                         .and_then(|(_, store)| store.mask_at(seconds))
                 };
-                strokes::paint(&auto, &cutout.strokes, aspect, &regions)
+                {
+                let active: Vec<Stroke> = cutout.strokes.iter()
+                    .filter(|s| match s.at {
+                        None => true,
+                        Some(tick) => (tick.0 as f64 - millis as f64).abs() <= 50.0,
+                    })
+                    .cloned()
+                    .collect();
+                strokes::paint(&auto, &active, aspect, &regions)
+            }
             }
             _ => (*auto).clone(),
         };

@@ -1643,6 +1643,8 @@ pub enum Subject {
     Person,
     /// The object.
     Object,
+    /// No model: the strokes alone make the mask.
+    Strokes,
 }
 
 /// The four brushes.
