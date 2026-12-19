@@ -530,6 +530,18 @@ pub enum Request {
         #[serde(default)]
         height: Option<u32>,
     },
+    /// [`Reply::Tracks`]: follow a polygon through the media with optical flow.
+    #[serde(rename = "track.cutout")]
+    TrackCutout {
+        /// The media file to track in.
+        path: String,
+        /// The starting polygon, points in source fractions 0..1.
+        polygon: Vec<[f32; 2]>,
+        /// The first instant in source milliseconds (on the 100 ms grid).
+        from: u64,
+        /// The last instant in source milliseconds.
+        to: u64,
+    },
 }
 
 /// One template slot and the file that takes it.
@@ -803,6 +815,8 @@ pub enum Reply {
     Captions(Vec<CaptionInfo>),
     /// [`Request::CaptionsEdit`].
     CaptionsEdited(Box<CaptionsEdited>),
+    /// [`Request::TrackCutout`]: the polygon followed through the media.
+    Tracks(Tracked),
 }
 
 /// One title's or shape's painted block, in fractions of the frame, before
@@ -1586,4 +1600,15 @@ impl Event {
             | Event::ReverseFailed { job, .. } => job,
         }
     }
+}
+
+/// The polygon followed through a clip: one polygon per mask instant.
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
+#[derive(Clone, PartialEq, Debug, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Tracked {
+    /// Mask instants in source milliseconds.
+    pub ticks: Vec<u64>,
+    /// One polygon per tick, points in source fractions 0..1.
+    pub polygons: Vec<Vec<[f32; 2]>>,
 }

@@ -649,6 +649,11 @@ impl Api {
                 Ok(Reply::Done(Done {}))
             }
             Request::ExportStatus { job } => Ok(Reply::Job(self.job_status(&job)?)),
+            Request::TrackCutout { path, polygon, from, to } => {
+                let (ticks, polygons) = concat_host::cutout::track_polygon(&path, &polygon, from, to)
+                    .map_err(ApiError::failed)?;
+                Ok(Reply::Tracks(crate::message::Tracked { ticks, polygons }))
+            }
             Request::PreviewFrame {
                 path,
                 time,

@@ -392,6 +392,7 @@ fun EditorScreen(path: String, session: Int, onClosed: () -> Unit, startTool: St
                     Panel.Rotoscope -> RotoscopePanel(
                         model = model,
                         onApply = { strokes -> model.applyRotoscope(strokes) },
+                        onTrack = { model.trackRotoscope() },
                         onClose = close,
                     )
                                 Panel.Animation -> selected?.let { AnimationPanel(it, { patch -> model.setLook(R.string.phoneClipLook_animation, patch) }, close) }

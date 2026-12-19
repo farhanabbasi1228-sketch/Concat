@@ -36,12 +36,12 @@ import app.concat.editor.ui.components.ToolPanel
 import org.json.JSONArray
 import org.json.JSONObject
 
-private fun buildStrokes(pts: List<Pair<Float, Float>>): JSONArray {
+internal fun buildStrokes(pts: List<Pair<Float, Float>>, at: Long? = null): JSONArray {
     val arr = JSONArray()
     if (pts.size < 3) return arr
     arr.put(
         JSONObject()
-            .put("tool", "brush")
+            .put("tool", "brush").apply { if (at != null) put("at", at) }
             .put("size", 0.008)
             .put("points", JSONArray().apply {
                 pts.forEach { (x, y) -> put(JSONArray().put(x.toDouble()).put(y.toDouble())) }
@@ -78,7 +78,7 @@ private fun buildStrokes(pts: List<Pair<Float, Float>>): JSONArray {
                 }
                 arr.put(
                     JSONObject()
-                        .put("tool", "brush")
+                        .put("tool", "brush").apply { if (at != null) put("at", at) }
                         .put("size", 0.05)
                         .put("points", scanPts)
                 )
@@ -93,6 +93,7 @@ private fun buildStrokes(pts: List<Pair<Float, Float>>): JSONArray {
 fun RotoscopePanel(
     model: EditorViewModel,
     onApply: (JSONArray) -> Unit,
+    onTrack: () -> Unit,
     onClose: () -> Unit,
 ) {
     var sensitivity by remember { mutableStateOf(0.5f) }
@@ -119,6 +120,11 @@ fun RotoscopePanel(
 
         // Buttons — placed above the trackpad so they can never be clipped
         Row(Modifier.fillMaxWidth().padding(top = 4.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            if (model.rotoscopeTracking) {
+                Text("Tracking…", color = Color(0xFFFFC740), fontSize = 13.sp)
+            } else {
+                RotChip("Track") { onTrack() }
+            }
             RotChip("Undo") { model.undoRotoscopePoint() }
             RotChip("- Point") {
                 val pts = model.rotoscopePoints

@@ -619,3 +619,34 @@ mod tests {
         assert!(matches!(stopped, Err(Halt::Cancelled)));
     }
 }
+
+/// Follows a polygon (source fractions) through the media, one polygon per
+/// mask instant on the 100 ms grid.
+pub fn track_polygon(
+    media_path: &str,
+    polygon: &[[f32; 2]],
+    from_ms: u64,
+    to_ms: u64,
+) -> Result<(Vec<u64>, Vec<Vec<[f32; 2]>>), String> {
+    let step = 1000 / u64::from(MASK_RATE);
+    if polygon.len() < 3 {
+        return Err("a polygon needs at least three points".to_owned());
+    }
+    if to_ms <= from_ms {
+        return Err("the track range is empty".to_owned());
+    }
+    let count = (to_ms - from_ms) / step + 1;
+    let options = DecodeOptions::default()
+        .starting_at(Rational::new(from_ms as i64, 1000))
+        .at_rate(FrameRate::new(Rational::new(MASK_RATE as i64, 1), 1))
+        .limited_to(count);
+    let mut decoder = Decoder::open(media_path, &options).map_err(|error| error.to_string())?;
+    let poly: Vec<(f32, f32)> = polygon.iter().map(|p| (p[0], p[1])).collect();
+    let mut frames = std::iter::from_fn(|| decoder.next_frame().ok().flatten());
+    let (ticks, polys) = concat_vision::track::track_polygon(&mut frames, &poly, from_ms);
+    let polys = polys
+        .into_iter()
+        .map(|poly| poly.into_iter().map(|(x, y)| [x, y]).collect())
+        .collect();
+    Ok((ticks, polys))
+}

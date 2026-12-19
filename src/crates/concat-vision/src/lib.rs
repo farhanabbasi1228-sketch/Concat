@@ -58,6 +58,7 @@ pub mod runtime;
 #[cfg(feature = "infer")]
 pub mod segment;
 pub mod stabilize;
+pub mod track;
 pub mod store;
 pub mod strokes;
 

@@ -705,6 +705,53 @@ class EditorViewModel(application: Application, val path: String) : AndroidViewM
     }
 
     /** Apply a custom rotoscope polygon as brush strokes on the selected clip, then run cutout analysis. */
+    /** Whether the polygon is being tracked through the clip right now. */
+    var rotoscopeTracking by mutableStateOf(false)
+        private set
+
+    /** Follows the drawn polygon through the clip, writing one stroke set per 100 ms tick. */
+    fun trackRotoscope() {
+        val clip = selectedClip() ?: return
+        val pts = rotoscopePoints
+        if (pts.size < 3) { say("Draw the outline first"); return }
+        val media = _ui.value.view?.media?.firstOrNull { it.id == clip.mediaId } ?: return
+        val from = 0L
+        val to = (clip.duration * 1000.0).toLong()
+        if (to <= from) return
+        rotoscopeTracking = true
+        viewModelScope.launch {
+            try {
+                val res = api.trackCutout(media.path, pts, from, to)
+                val ticks = res.optJSONArray("ticks") ?: JSONArray()
+                val polys = res.optJSONArray("polygons") ?: JSONArray()
+                val strokes = JSONArray()
+                for (i in 0 until minOf(ticks.length(), polys.length())) {
+                    val tick = ticks.optLong(i)
+                    val polyArr = polys.optJSONArray(i) ?: continue
+                    val poly = ArrayList<Pair<Float, Float>>()
+                    for (k in 0 until polyArr.length()) {
+                        val q = polyArr.optJSONArray(k) ?: continue
+                        poly.add(q.optDouble(0).toFloat() to q.optDouble(1).toFloat())
+                    }
+                    if (poly.size >= 3) {
+                        val tickStrokes = buildStrokes(poly, tick)
+                        for (j in 0 until tickStrokes.length()) strokes.put(tickStrokes.get(j))
+                    }
+                }
+                if (strokes.length() == 0) { say("Nothing tracked"); return@launch }
+                change(t(R.string.phoneEditor_keyframe)) {
+                    apply(Commands.setClipCutoutCustom(clip.id, strokes))
+                }
+                previewCutout()
+            } catch (e: Exception) {
+                Log.w(TAG, "trackRotoscope failed", e)
+                say("Tracking failed")
+            } finally {
+                rotoscopeTracking = false
+            }
+        }
+    }
+
     fun applyRotoscope(strokes: JSONArray) {
         val clip = selectedClip() ?: return
         change(t(R.string.phoneEditor_keyframe)) { apply(Commands.setClipCutoutCustom(clip.id, strokes)) }

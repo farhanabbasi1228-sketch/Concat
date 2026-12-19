@@ -166,6 +166,23 @@ class ConcatApi(val engine: EngineBridge) {
     }
 
     suspend fun exportCancel(job: String) = request(method("export.cancel").put("job", job))
+    /** Follows a polygon through the media; returns one polygon per 100 ms mask tick. */
+    suspend fun trackCutout(
+        path: String,
+        polygon: List<Pair<Float, Float>>,
+        from: Long,
+        to: Long,
+    ): JSONObject {
+        val pts = JSONArray()
+        polygon.forEach { (x, y) -> pts.put(JSONArray().put(x.toDouble()).put(y.toDouble())) }
+        val run = method("track.cutout")
+            .put("path", path)
+            .put("polygon", pts)
+            .put("from", from)
+            .put("to", to)
+        return request(run) as JSONObject
+    }
+
 
     suspend fun version(): VersionInfo {
         val json = request(method("version")) as JSONObject
