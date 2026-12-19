@@ -481,7 +481,7 @@ names!(Blend {
     Darken = "darken",
 });
 names!(CutoutMode { Auto = "auto", Custom = "custom" });
-names!(Subject { Auto = "auto", Person = "person", Object = "object" });
+names!(Subject {  Auto = "auto", Person = "person", Object = "object", Strokes = "strokes" });
 names!(BrushTool {
     SmartBrush = "smart_brush",
     Brush = "brush",
