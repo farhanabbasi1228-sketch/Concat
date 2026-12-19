@@ -62,7 +62,7 @@ pub mod titles;
 pub mod updates;
 pub mod voices;
 
-pub use brush::{Brushes, RegionRequest};
+pub use brush::{Brushes, RegionRequest, region_requests};
 pub use cutout::{AnalyseRequest, Cutouts};
 pub use dirs::AppDirs;
 pub use enhance::{EnhanceRequest, Enhancers};

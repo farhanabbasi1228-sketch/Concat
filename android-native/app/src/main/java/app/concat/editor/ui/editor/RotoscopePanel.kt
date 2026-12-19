@@ -36,6 +36,35 @@ import app.concat.editor.ui.components.ToolPanel
 import org.json.JSONArray
 import org.json.JSONObject
 
+/** One SlimSAM smart-brush stroke: interior points of the polygon (prompts). */
+internal fun buildSmartStroke(pts: List<Pair<Float, Float>>): JSONArray {
+    val arr = JSONArray()
+    if (pts.size < 3) return arr
+    val minX = pts.minOf { it.first }; val maxX = pts.maxOf { it.first }
+    val minY = pts.minOf { it.second }; val maxY = pts.maxOf { it.second }
+    val inside = ArrayList<Pair<Float, Float>>()
+    val n = 5
+    for (iy in 0 until n) for (ix in 0 until n) {
+        val x = minX + (ix + 0.5f) / n * (maxX - minX)
+        val y = minY + (iy + 0.5f) / n * (maxY - minY)
+        var c = false
+        var j = pts.size - 1
+        for (i in pts.indices) {
+            val xi = pts[i].first; val yi = pts[i].second
+            val xj = pts[j].first; val yj = pts[j].second
+            if (((yi > y) != (yj > y)) && (x < (xj - xi) * (y - yi) / (yj - yi) + xi)) c = !c
+            j = i
+        }
+        if (c) inside.add(x to y)
+    }
+    if (inside.isEmpty()) inside.add((pts[0].first + pts[1].first) / 2f to (pts[0].second + pts[1].second) / 2f)
+    val chosen = if (inside.size <= 16) inside else (0 until 16).map { inside[it * inside.size / 16] }
+    val pj = JSONArray()
+    chosen.forEach { (x, y) -> pj.put(JSONArray().put(x.toDouble()).put(y.toDouble())) }
+    arr.put(JSONObject().put("tool", "smartBrush").put("size", 0.01).put("at", 0).put("points", pj))
+    return arr
+}
+
 internal fun buildStrokes(pts: List<Pair<Float, Float>>, at: Long? = null): JSONArray {
     val arr = JSONArray()
     if (pts.size < 3) return arr
@@ -104,7 +133,7 @@ fun RotoscopePanel(
         title = "Rotoscope",
         onClose = onClose,
         onConfirm = {
-            onApply(buildStrokes(model.rotoscopePoints))
+            onApply(buildSmartStroke(model.rotoscopePoints))
             onClose()
         },
         scroll = false,

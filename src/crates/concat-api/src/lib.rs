@@ -248,6 +248,7 @@ pub struct Api {
     titles: Titles,
     cutouts: Arc<Cutouts>,
     stabilizers: Arc<Stabilizers>,
+    brushes: Arc<concat_host::Brushes>,
     monitor: Monitor,
     exporter: Exporter,
     events: EventSink,
@@ -319,6 +320,7 @@ impl Api {
             titles: Titles::new(&dirs),
             cutouts: Arc::new(Cutouts::new(&dirs.data)),
             stabilizers: Arc::new(Stabilizers::new()),
+            brushes: Arc::new(concat_host::Brushes::new(&dirs.data)),
             monitor: Monitor::new(),
             exporter: Exporter::new(),
             sessions: BTreeMap::new(),
@@ -988,6 +990,7 @@ impl Api {
             JobStatus::running(&started.job, &started.path, &started.output),
             slot.cancel_handle(),
         );
+        let regions = concat_host::region_requests(&document, &project_dir);
         let job = ExportJob {
             name: started.job.clone(),
             path: started.path.clone(),
@@ -998,6 +1001,8 @@ impl Api {
             cutouts: Arc::clone(&self.cutouts),
             steadies,
             stabilizers: Arc::clone(&self.stabilizers),
+            brushes: Arc::clone(&self.brushes),
+            regions,
             events: Arc::clone(&self.events),
         };
         // On the scheduler's foreground lane, across the cores it grants:
@@ -2085,6 +2090,8 @@ struct ExportJob {
     cutouts: Arc<Cutouts>,
     steadies: Vec<(String, StabilizeRequest)>,
     stabilizers: Arc<Stabilizers>,
+    brushes: Arc<concat_host::Brushes>,
+    regions: Vec<(String, concat_host::RegionRequest)>,
     events: EventSink,
 }
 
@@ -2093,7 +2100,8 @@ impl ExportJob {
     /// slot is held until this returns, so the next export waits its turn.
     fn run(self, slot: concat_host::jobs::Job) {
         let outcome = self
-            .masks(&slot)
+            .regions(&slot)
+            .and_then(|()| self.masks(&slot))
             .and_then(|()| self.steadies(&slot))
             .and_then(|()| self.draw(&slot));
         let event = match outcome {
@@ -2149,6 +2157,32 @@ impl ExportJob {
 
     /// Runs every cutout analysis the timeline still needs, one after the
     /// other, so the render that follows cuts every clip it should.
+    /// Fills the smart-brush regions the timeline still needs, one stroke after
+    /// another, so the masks that follow can drop or keep whole things.
+    fn regions(&self, slot: &concat_host::jobs::Job) -> Result<(), Halt> {
+        for (media_id, request) in &self.regions {
+            if slot.cancelled() {
+                return Err(Halt::Cancelled);
+            }
+            self.brushes.read(request, &mut |progress| {
+                let (fetching, fraction) = match progress {
+                    cutout::Progress::Fetching { received, total } => {
+                        (true, received as f32 / total.max(1) as f32 * 0.99)
+                    }
+                    cutout::Progress::Analysing(fraction) => (false, fraction * 0.99),
+                };
+                (self.events)(Event::CutoutProgress {
+                    job: self.name.clone(),
+                    path: self.path.clone(),
+                    media_id: media_id.clone(),
+                    fetching,
+                    fraction,
+                });
+            })?;
+        }
+        Ok(())
+    }
+
     fn masks(&self, slot: &concat_host::jobs::Job) -> Result<(), Halt> {
         for (media_id, request) in &self.masks {
             if slot.cancelled() {

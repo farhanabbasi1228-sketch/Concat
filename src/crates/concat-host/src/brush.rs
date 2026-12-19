@@ -28,7 +28,8 @@ use std::sync::{Arc, Mutex};
 use concat_core::Halt;
 use concat_core::frame::Frame;
 use concat_core::time::{FrameRate, Rational};
-use concat_doc::model::{Stroke, Subject};
+use concat_doc::model::{BrushTool, CutoutMode, Model, Stroke, Subject};
+use concat_export::ClipKind;
 use concat_media::{DecodeOptions, Decoder, FrameSource};
 use concat_vision::{
     Brush, Embedding, MASK_RATE, Mask, MaskStore, ModelId, mask_dir, models, region_dir,
@@ -363,4 +364,52 @@ fn runs(instants: &[u64], step: u64) -> Vec<Vec<u64>> {
         }
     }
     out
+}
+
+/// Every smart stroke's region the active timeline still needs: one request per
+/// smart stroke on a clip whose cutout is custom. Mirrors `cutout::requests`.
+pub fn region_requests(project: &Model, project_dir: &Path) -> Vec<(String, RegionRequest)> {
+    let mut wanted: Vec<(String, RegionRequest)> = Vec::new();
+    let Some(sequence) = project.view.showing else {
+        return wanted;
+    };
+    for clip in concat_export::flatten::clips(project, sequence, None) {
+        let Some(cutout) = clip.cutout.as_ref() else {
+            continue;
+        };
+        if cutout.mode != CutoutMode::Custom {
+            continue;
+        }
+        if !matches!(clip.kind, ClipKind::Video | ClipKind::Image) {
+            continue;
+        }
+        let range = (
+            clip.source_start,
+            clip.source_start + clip.duration * clip.speed.max(0.0625),
+        );
+        for stroke in &cutout.strokes {
+            if !matches!(stroke.tool, BrushTool::SmartBrush | BrushTool::SmartEraser) {
+                continue;
+            }
+            if stroke.at.is_none() {
+                continue;
+            }
+            wanted.push((
+                clip.path.clone(),
+                RegionRequest {
+                    project: project_dir.to_path_buf(),
+                    media_path: clip.path.clone(),
+                    media_size: (
+                        clip.media_width.unwrap_or(0),
+                        clip.media_height.unwrap_or(0),
+                    ),
+                    still: clip.kind == ClipKind::Image,
+                    subject: cutout.subject.clone(),
+                    ranges: vec![range],
+                    stroke: stroke.clone(),
+                },
+            ));
+        }
+    }
+    wanted
 }
