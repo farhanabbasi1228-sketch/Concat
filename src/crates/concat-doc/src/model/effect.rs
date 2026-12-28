@@ -110,6 +110,13 @@ pub enum MaskSource {
         /// How round a box's corners are, from 0 to 1.
         roundness: Animated<f64>,
     },
+    /// A closed outline, points in source fractions 0..1.
+    Polygon {
+        points: Vec<[f32; 2]>,
+        width: Animated<f64>,
+        height: Animated<f64>,
+        roundness: Animated<f64>,
+    },
     /// A source this build does not know.
     Unknown(Raw),
 }
@@ -146,6 +153,8 @@ pub enum MaskShape {
     Star,
     /// A shape this build does not know.
     Unknown(Raw),
+    /// A closed outline of points, in source fractions 0..1.
+    Polygon,
 }
 
 impl Mask {

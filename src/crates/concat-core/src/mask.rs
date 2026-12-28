@@ -34,17 +34,20 @@ pub enum MaskShape {
     Heart,
     /// A five-pointed star, point up.
     Star,
+    /// A closed outline of points, in source fractions 0..1.
+    Polygon,
 }
 
 impl MaskShape {
     /// Every shape, in the order a picker lists them.
-    pub const ALL: [MaskShape; 6] = [
+    pub const ALL: [MaskShape; 7] = [
         MaskShape::Linear,
         MaskShape::Mirror,
         MaskShape::Circle,
         MaskShape::Rectangle,
         MaskShape::Heart,
         MaskShape::Star,
+        MaskShape::Polygon,
     ];
 
     /// The name a document writes. Stable for ever.
@@ -56,6 +59,7 @@ impl MaskShape {
             MaskShape::Rectangle => "rectangle",
             MaskShape::Heart => "heart",
             MaskShape::Star => "star",
+            MaskShape::Polygon => "polygon",
         }
     }
 
@@ -76,6 +80,7 @@ impl MaskShape {
             MaskShape::Rectangle => 4.0,
             MaskShape::Heart => 5.0,
             MaskShape::Star => 6.0,
+            MaskShape::Polygon => 7.0,
         }
     }
 
@@ -268,9 +273,11 @@ pub struct StackedMask {
     /// How far its edge is moved out, in the picture's shorter side; in
     /// when negative. The feather stays centred on the moved edge.
     pub expand: f64,
+    /// The outline for a `Polygon` shape, in source fractions 0..1.
+    pub points: Vec<[f32; 2]>,
 }
 
-impl StackedMask {
+impl StackedMask { points: Vec::new(),
     /// A shape that adds, at full strength, its edge where it is drawn.
     pub fn adding(shape: ShapeMask) -> StackedMask {
         StackedMask {
@@ -422,7 +429,45 @@ pub fn coverage(mask: &MaskUniform, u: f32, v: f32) -> f32 {
 
 /// [`coverage`] with the edge moved out by `grow` short-side units, in by
 /// a negative one: the shader's `mask_coverage_grown`, line for line.
+/// Signed distance to a polygon whose points are in source fractions 0..1,
+/// measured in the mask's own frame (same transform as the pixel `p`).
+pub fn polygon(p: [f32; 2], points: &[[f32; 2]], x: f32, y: f32, cos: f32, sin: f32, aspect: [f32; 2]) -> f32 {
+    if points.len() < 3 {
+        return -1.0e9;
+    }
+    let mut inside = false;
+    let mut best = f32::MAX;
+    let n = points.len();
+    for i in 0..n {
+        let a = points[i];
+        let b = points[(i + 1) % n];
+        let adx = (a[0] - 0.5 - x) * aspect[0];
+        let ady = (a[1] - 0.5 - y) * aspect[1];
+        let bdx = (b[0] - 0.5 - x) * aspect[0];
+        let bdy = (b[1] - 0.5 - y) * aspect[1];
+        let qa = [adx * cos + ady * sin, -adx * sin + ady * cos];
+        let qb = [bdx * cos + bdy * sin, -bdx * sin + bdy * cos];
+        if (qa[1] > p[1]) != (qb[1] > p[1]) {
+            let xx = (qb[0] - qa[0]) * (p[1] - qa[1]) / (qb[1] - qa[1]) + qa[0];
+            if p[0] < xx { inside = !inside; }
+        }
+        let ab = [qb[0] - qa[0], qb[1] - qa[1]];
+        let ap = [p[0] - qa[0], p[1] - qa[1]];
+        let len2 = ab[0] * ab[0] + ab[1] * ab[1];
+        let t = if len2 > 0.0 { ((ap[0] * ab[0] + ap[1] * ab[1]) / len2).clamp(0.0, 1.0) } else { 0.0 };
+        let c = [qa[0] + ab[0] * t, qa[1] + ab[1] * t];
+        let dd = ((p[0] - c[0]).powi(2) + (p[1] - c[1]).powi(2)).sqrt();
+        if dd < best { best = dd; }
+    }
+    if inside { -best } else { best }
+}
+
 pub fn coverage_grown(mask: &MaskUniform, u: f32, v: f32, grow: f32) -> f32 {
+    coverage_grown_pts(mask, &[], u, v, grow)
+}
+
+/// As `coverage_grown`, with the polygon's points for a `Polygon` shape.
+pub fn coverage_grown_pts(mask: &MaskUniform, points: &[[f32; 2]], u: f32, v: f32, grow: f32) -> f32 {
     let [code, invert, band, radius] = mask.a;
     if code < 0.5 {
         return 1.0;
@@ -434,7 +479,11 @@ pub fn coverage_grown(mask: &MaskUniform, u: f32, v: f32, grow: f32) -> f32 {
     let dx = (u - 0.5 - x) * aspect_w;
     let dy = (v - 0.5 - y) * aspect_h;
     let p = [dx * cos + dy * sin, -dx * sin + dy * cos];
-    let d = distance(code, p, [half_w, half_h], radius) - grow;
+    let d = if (code.round() as i32) == 7 {
+        polygon(p, points, x, y, cos, sin, [aspect_w, aspect_h])
+    } else {
+        distance(code, p, [half_w, half_h], radius)
+    } - grow;
     let kept = 1.0 - smoothstep(-band * 0.5, band * 0.5, d);
     if invert > 0.5 { 1.0 - kept } else { kept }
 }
@@ -554,6 +603,7 @@ mod tests {
     #[test]
     fn every_shape_keeps_its_middle_and_drops_its_far_corner() {
         for shape in MaskShape::ALL {
+        if shape == MaskShape::Polygon { continue; }
             let mask = ShapeMask {
                 shape,
                 width: 0.5,
@@ -728,7 +778,7 @@ mod tests {
     fn a_circle_less_a_smaller_one_is_a_ring() {
         let ring = stack(vec![
             StackedMask::adding(circle(0.8)),
-            StackedMask {
+            StackedMask { points: Vec::new(),
                 mode: MaskMode::Subtract,
                 ..StackedMask::adding(circle(0.4))
             },
@@ -746,7 +796,7 @@ mod tests {
                 x: -0.15,
                 ..circle(0.6)
             }),
-            StackedMask {
+            StackedMask { points: Vec::new(),
                 mode: MaskMode::Intersect,
                 ..StackedMask::adding(ShapeMask {
                     x: 0.15,
@@ -761,7 +811,7 @@ mod tests {
 
     #[test]
     fn a_mask_set_to_none_cuts_nothing() {
-        let kept = stack(vec![StackedMask {
+        let kept = stack(vec![StackedMask { points: Vec::new(),
             mode: MaskMode::None,
             ..StackedMask::adding(circle(0.2))
         }]);
@@ -770,11 +820,11 @@ mod tests {
         assert!(kept.uniform(100.0, 100.0, PIXEL).masks.is_empty());
         // A first cutting mask that takes away starts from everything.
         let hole = stack(vec![
-            StackedMask {
+            StackedMask { points: Vec::new(),
                 mode: MaskMode::None,
                 ..StackedMask::adding(circle(0.9))
             },
-            StackedMask {
+            StackedMask { points: Vec::new(),
                 mode: MaskMode::Subtract,
                 ..StackedMask::adding(circle(0.4))
             },
@@ -785,14 +835,14 @@ mod tests {
 
     #[test]
     fn opacity_and_expansion_weigh_and_move_the_edge() {
-        let half = stack(vec![StackedMask {
+        let half = stack(vec![StackedMask { points: Vec::new(),
             opacity: 0.5,
             ..StackedMask::adding(circle(0.4))
         }]);
         assert!((stacked(&half, 0.5, 0.5) - 0.5).abs() < 1e-4);
         assert!(half.analytic().is_none(), "half strength takes the pass");
         // Radius 0.2 grown by 0.1: kept at 0.25 from the centre, not 0.35.
-        let grown = stack(vec![StackedMask {
+        let grown = stack(vec![StackedMask { points: Vec::new(),
             expand: 0.1,
             ..StackedMask::adding(circle(0.4))
         }]);

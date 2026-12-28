@@ -648,6 +648,16 @@ pub enum MaskSource {
         #[serde(default)]
         roundness: f64,
     },
+    /// A closed outline, points in source fractions 0..1.
+    Polygon {
+        points: Vec<[f32; 2]>,
+        #[serde(default)]
+        width: Option<f64>,
+        #[serde(default)]
+        height: Option<f64>,
+        #[serde(default)]
+        roundness: f64,
+    },
 }
 
 impl Default for MaskSource {
