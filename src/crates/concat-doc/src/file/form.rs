@@ -426,7 +426,7 @@ impl Form for [f64; 2] {
 
 impl Form for [f32; 2] {
     fn put<'d>(&'d self, out: &mut Out<'d>) {
-        out.list(self, out, |out, value| out.float(*value as f64));
+        out.list(self, |out, value| out.float(*value as f64));
     }
     fn get(node: &Node<'_>, cx: &mut Cx) -> R<Self> {
         match array(node)? {
