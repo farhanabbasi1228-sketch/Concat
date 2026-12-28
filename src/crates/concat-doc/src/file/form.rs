@@ -424,6 +424,18 @@ impl Form for [f64; 2] {
     }
 }
 
+impl Form for [f32; 2] {
+    fn put<'d>(&'d self, out: &mut Out<'d>) {
+        out.list(self, out, |out, value| out.float(*value as f64));
+    }
+    fn get(node: &Node<'_>, cx: &mut Cx) -> R<Self> {
+        match array(node)? {
+            [x, y] => Ok([f64::get(x, cx)? as f32, f64::get(y, cx)? as f32]),
+            _ => wrong("is not two numbers"),
+        }
+    }
+}
+
 /// An effect's knobs, by name, in the order of their names.
 impl Form for BTreeMap<String, Param> {
     fn put<'d>(&'d self, out: &mut Out<'d>) {
@@ -498,6 +510,7 @@ names!(MaskShape {
     Rectangle = "rectangle",
     Heart = "heart",
     Star = "star",
+    Polygon = "polygon",
 });
 names!(WordMotionKind { Pop = "pop", Bounce = "bounce", Rise = "rise", Fade = "fade" });
 names!(VarietyOrder { Sequence = "sequence", Shuffle = "shuffle" });
@@ -822,32 +835,67 @@ impl Form for MaskSource {
                 always(out, &mut obj, "roundness", roundness);
                 out.close(obj);
             }),
+            MaskSource::Polygon {
+                points,
+                width,
+                height,
+                roundness,
+            } => put_choice(out, "polygon", |out| {
+                let mut obj = out.open();
+                always(out, &mut obj, "points", points);
+                always(out, &mut obj, "width", width);
+                always(out, &mut obj, "height", height);
+                always(out, &mut obj, "roundness", roundness);
+                out.close(obj);
+            }),
             MaskSource::Unknown(raw) => out.raw(raw.as_str()),
         }
     }
     fn get(node: &Node<'_>, cx: &mut Cx) -> R<Self> {
-        let Some(("shape", value)) = choice(node) else {
+        let Some((kind, value)) = choice(node) else {
             return Ok(MaskSource::Unknown(cx.raw(node)));
         };
-        get_choice("shape", value, cx, |value, cx| {
-            let (mut shape, mut width, mut height, mut roundness) = (None, None, None, None);
-            fields(value, cx, |key, node, cx| {
-                match key {
-                    "shape" => shape = Some(MaskShape::get(node, cx)?),
-                    "width" => width = Some(Animated::get(node, cx)?),
-                    "height" => height = Some(Animated::get(node, cx)?),
-                    "roundness" => roundness = Some(Animated::get(node, cx)?),
-                    _ => return Ok(false),
-                }
-                Ok(true)
-            })?;
-            Ok(MaskSource::Shape {
-                shape: need(shape, "shape")?,
-                width: need(width, "width")?,
-                height: need(height, "height")?,
-                roundness: need(roundness, "roundness")?,
-            })
-        })
+        match kind {
+            "shape" => get_choice("shape", value, cx, |value, cx| {
+                let (mut shape, mut width, mut height, mut roundness) = (None, None, None, None);
+                fields(value, cx, |key, node, cx| {
+                    match key {
+                        "shape" => shape = Some(MaskShape::get(node, cx)?),
+                        "width" => width = Some(Animated::get(node, cx)?),
+                        "height" => height = Some(Animated::get(node, cx)?),
+                        "roundness" => roundness = Some(Animated::get(node, cx)?),
+                        _ => return Ok(false),
+                    }
+                    Ok(true)
+                })?;
+                Ok(MaskSource::Shape {
+                    shape: need(shape, "shape")?,
+                    width: need(width, "width")?,
+                    height: need(height, "height")?,
+                    roundness: need(roundness, "roundness")?,
+                })
+            }),
+            "polygon" => get_choice("polygon", value, cx, |value, cx| {
+                let (mut points, mut width, mut height, mut roundness) = (None, None, None, None);
+                fields(value, cx, |key, node, cx| {
+                    match key {
+                        "points" => points = Some(Vec::<[f32; 2]>::get(node, cx)?),
+                        "width" => width = Some(Animated::get(node, cx)?),
+                        "height" => height = Some(Animated::get(node, cx)?),
+                        "roundness" => roundness = Some(Animated::get(node, cx)?),
+                        _ => return Ok(false),
+                    }
+                    Ok(true)
+                })?;
+                Ok(MaskSource::Polygon {
+                    points: need(points, "points")?,
+                    width: need(width, "width")?,
+                    height: need(height, "height")?,
+                    roundness: need(roundness, "roundness")?,
+                })
+            }),
+            _ => Ok(MaskSource::Unknown(cx.raw(node))),
+        }
     }
 }
 

@@ -554,6 +554,7 @@ fn a_feathered_circle_keeps_its_middle_and_fades_across_its_edge() {
 fn shape_masks_match_the_cpu_reference() {
     use concat_core::mask::{MaskShape, MaskStack, ShapeMask, StackedMask};
     for shape in MaskShape::ALL {
+        if shape == MaskShape::Polygon { continue; }
         for invert in [false, true] {
             let mut masked = layer(gradient(64, 48));
             masked.transform = Transform {

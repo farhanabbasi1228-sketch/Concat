@@ -415,7 +415,7 @@ impl RidingMask {
                 .expand
                 .value_at(x, self.base.expand)
                 .clamp(-0.5, 0.5),
-            ..self.base
+            ..self.base.clone()
         }
     }
 }

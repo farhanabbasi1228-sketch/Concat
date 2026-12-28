@@ -261,7 +261,7 @@ impl MaskMode {
 
 /// One mask of a clip's list at one instant: its shape and how it joins
 /// the ones above it.
-#[derive(Clone, Copy, PartialEq, Debug)]
+#[derive(Clone, PartialEq, Debug)]
 pub struct StackedMask {
     /// The shape, its feather and its invert.
     pub shape: ShapeMask,
@@ -277,7 +277,7 @@ pub struct StackedMask {
     pub points: Vec<[f32; 2]>,
 }
 
-impl StackedMask { points: Vec::new(),
+impl StackedMask {
     /// A shape that adds, at full strength, its edge where it is drawn.
     pub fn adding(shape: ShapeMask) -> StackedMask {
         StackedMask {
@@ -285,6 +285,7 @@ impl StackedMask { points: Vec::new(),
             mode: MaskMode::Add,
             opacity: 1.0,
             expand: 0.0,
+            points: Vec::new(),
         }
     }
 }

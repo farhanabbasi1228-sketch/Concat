@@ -140,6 +140,11 @@ fn mask_number(item: &mut Item, mask: MaskId, number: MaskNumber) -> Option<&mut
                 height,
                 roundness,
                 ..
+            } | MaskSource::Polygon {
+                width,
+                height,
+                roundness,
+                ..
             } => match number {
                 MaskNumber::Width => width,
                 MaskNumber::Height => height,

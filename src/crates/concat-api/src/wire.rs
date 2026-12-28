@@ -2385,23 +2385,13 @@ fn mask(item: &m::Item, mask: &Mask) -> Result<m::Mask, String> {
         .filter(|id| held.contains(id))
         .unwrap_or_else(placeholder);
     let k = |name: &str, value: f64| keyed(item, value, mask.keys.get(name));
-    let MaskSource::Shape {
-        shape,
-        width,
-        height,
-        roundness,
-    } = &mask.source;
-    Ok(m::Mask {
-        id: mask_id,
-        name: mask.name.clone(),
-        mode: match mask.mode {
-            MaskMode::Add => m::MaskMode::Add,
-            MaskMode::Subtract => m::MaskMode::Subtract,
-            MaskMode::Intersect => m::MaskMode::Intersect,
-            MaskMode::None => m::MaskMode::None,
-        },
-        invert: mask.invert,
-        source: m::MaskSource::Shape {
+    let source = match &mask.source {
+        MaskSource::Shape {
+            shape,
+            width,
+            height,
+            roundness,
+        } => m::MaskSource::Shape {
             shape: match shape {
                 MaskShape::Linear => m::MaskShape::Linear,
                 MaskShape::Mirror => m::MaskShape::Mirror,
@@ -2414,6 +2404,29 @@ fn mask(item: &m::Item, mask: &Mask) -> Result<m::Mask, String> {
             height: k("height", height.unwrap_or(0.66))?,
             roundness: k("roundness", *roundness)?,
         },
+        MaskSource::Polygon {
+            points,
+            width,
+            height,
+            roundness,
+        } => m::MaskSource::Polygon {
+            points: points.clone(),
+            width: k("width", width.unwrap_or(0.66))?,
+            height: k("height", height.unwrap_or(0.66))?,
+            roundness: k("roundness", *roundness)?,
+        },
+    };
+    Ok(m::Mask {
+        id: mask_id,
+        name: mask.name.clone(),
+        mode: match mask.mode {
+            MaskMode::Add => m::MaskMode::Add,
+            MaskMode::Subtract => m::MaskMode::Subtract,
+            MaskMode::Intersect => m::MaskMode::Intersect,
+            MaskMode::None => m::MaskMode::None,
+        },
+        invert: mask.invert,
+        source,
         x: k("x", mask.x)?,
         y: k("y", mask.y)?,
         scale: k("scale", mask.scale)?,

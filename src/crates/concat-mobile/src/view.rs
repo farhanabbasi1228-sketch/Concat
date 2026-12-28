@@ -393,6 +393,7 @@ fn mask(mask: &Mask, share: &impl Fn(Tick) -> f64) -> Option<wire::Mask> {
         MaskShape::Rectangle => wire::MaskShape::Rectangle,
         MaskShape::Heart => wire::MaskShape::Heart,
         MaskShape::Star => wire::MaskShape::Star,
+        MaskShape::Polygon => return None,
         MaskShape::Unknown(_) => return None,
     };
     let mode = match mask.mode {

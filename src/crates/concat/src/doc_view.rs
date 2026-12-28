@@ -1252,6 +1252,7 @@ pub fn engine_mask_shape(shape: &MaskShape) -> Option<concat_core::mask::MaskSha
         MaskShape::Rectangle => Engine::Rectangle,
         MaskShape::Heart => Engine::Heart,
         MaskShape::Star => Engine::Star,
+        MaskShape::Polygon => Engine::Polygon,
         MaskShape::Unknown(_) => return None,
     })
 }
@@ -1266,6 +1267,7 @@ pub fn doc_mask_shape(shape: concat_core::mask::MaskShape) -> MaskShape {
         Engine::Rectangle => MaskShape::Rectangle,
         Engine::Heart => MaskShape::Heart,
         Engine::Star => MaskShape::Star,
+        Engine::Polygon => MaskShape::Polygon,
     }
 }
 

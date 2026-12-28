@@ -572,14 +572,20 @@ pub fn masks(item: &Item) -> Vec<RidingMask> {
 
 /// One mask as the engine draws it.
 fn riding(item: &Item, mask: &Mask) -> Option<RidingMask> {
-    let MaskSource::Shape {
-        shape,
-        width,
-        height,
-        roundness,
-    } = &mask.source
-    else {
-        return None;
+    let (shape, width, height, roundness, points) = match &mask.source {
+        MaskSource::Shape {
+            shape,
+            width,
+            height,
+            roundness,
+        } => (*shape, width, height, roundness, Vec::new()),
+        MaskSource::Polygon {
+            points,
+            width,
+            height,
+            roundness,
+        } => (MaskShape::Polygon, width, height, roundness, points.clone()),
+        MaskSource::Unknown(_) => return None,
     };
     let shape = match shape {
         MaskShape::Linear => EngineShape::Linear,
@@ -588,6 +594,7 @@ fn riding(item: &Item, mask: &Mask) -> Option<RidingMask> {
         MaskShape::Rectangle => EngineShape::Rectangle,
         MaskShape::Heart => EngineShape::Heart,
         MaskShape::Star => EngineShape::Star,
+        MaskShape::Polygon => EngineShape::Polygon,
         MaskShape::Unknown(_) => return None,
     };
     let mode = match mask.mode {
@@ -614,6 +621,7 @@ fn riding(item: &Item, mask: &Mask) -> Option<RidingMask> {
             mode,
             opacity: mask.opacity.value,
             expand: mask.expand.value,
+            points,
         },
         scale: mask.scale.value,
         tracks: MaskTracks {
