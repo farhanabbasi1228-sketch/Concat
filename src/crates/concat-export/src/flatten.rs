@@ -578,7 +578,7 @@ fn riding(item: &Item, mask: &Mask) -> Option<RidingMask> {
             width,
             height,
             roundness,
-        } => (*shape, width, height, roundness, Vec::new()),
+        } => (shape.clone(), width, height, roundness, Vec::new()),
         MaskSource::Polygon {
             points,
             width,
