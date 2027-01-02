@@ -57,6 +57,9 @@ class FakeEngineBridge(context: Context) : EngineBridge {
         val tracks get() = timeline.getJSONArray("tracks")
         val clips get() = timeline.getJSONArray("clips")
         val media get() = project.getJSONArray("media")
+            var gesture: String? = null
+            var gestureStart = 0L
+            fun endGesture() { gesture = null }
     }
 
     private class Refusal(val code: String, message: String) : Exception(message)
@@ -103,6 +106,15 @@ class FakeEngineBridge(context: Context) : EngineBridge {
             JSONObject()
         }
         "edit.apply" -> session(request).let { session -> edit(session) { applyCommand(session, request.getJSONObject("command")) } }
+        "edit.applyGesture" -> session(request).let { session ->
+            editGesture(session, request.getString("gesture")) {
+                applyCommand(session, request.getJSONObject("command"))
+            }
+        }
+        "edit.endGesture" -> session(request).let { session ->
+            session.endGesture()
+            session.viewOut(null)
+        }
         "edit.undo" -> session(request).let { step(it, it.undo, it.redo) }
         "edit.redo" -> session(request).let { step(it, it.redo, it.undo) }
         "media.import" -> session(request).let { session -> edit(session) { import(session, request.getString("file")) } }
@@ -573,6 +585,29 @@ class FakeEngineBridge(context: Context) : EngineBridge {
         if (session.view.toString() != before) {
             session.undo.addLast(before)
             session.redo.clear()
+        }
+        return session.viewOut(created)
+    }
+
+    /** One undo step per drag: same gesture within 600 ms joins the step before. */
+    private fun editGesture(session: Session, gesture: String, body: () -> String?): JSONObject {
+        val now = SystemClock.elapsedRealtime()
+        if (session.gesture == gesture && now - session.gestureStart < 600) {
+            session.gestureStart = now
+            return session.viewOut(body())
+        }
+        val before = session.view.toString()
+        val created = try {
+            body()
+        } catch (failure: Exception) {
+            session.view = JSONObject(before)
+            throw failure
+        }
+        if (session.view.toString() != before) {
+            session.undo.addLast(before)
+            session.redo.clear()
+            session.gesture = gesture
+            session.gestureStart = now
         }
         return session.viewOut(created)
     }

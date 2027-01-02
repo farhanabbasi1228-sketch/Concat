@@ -128,6 +128,22 @@ pub enum Request {
         /// request carries; the JSON is the command as it is.
         command: Box<Command>,
     },
+    /// Applies one command of a drag `gesture`: same-named commands join one undo step.
+    #[serde(rename = "edit.applyGesture")]
+    ApplyGesture {
+        /// The project folder.
+        path: String,
+        /// The edit, as `edit.apply` carries it.
+        command: Box<Command>,
+        /// The drag's name.
+        gesture: String,
+    },
+    /// Ends the drag gesture in progress.
+    #[serde(rename = "edit.endGesture")]
+    EndGesture {
+        /// The project folder.
+        path: String,
+    },
     /// Steps the history back one edit.
     #[serde(rename = "edit.undo")]
     EditUndo {

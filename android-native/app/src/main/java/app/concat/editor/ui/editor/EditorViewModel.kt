@@ -20,6 +20,7 @@ import android.view.Surface
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import app.concat.editor.api.AppliedEffect
+import app.concat.editor.api.Clip
 import app.concat.editor.api.ClipBounds
 import app.concat.editor.api.ClipKind
 import app.concat.editor.api.ApiEvent
@@ -77,6 +78,8 @@ data class EditorUi(
  * then `preview.refresh()`, and the reply is the new state, so the screen
  * never guesses. Engine calls run on the IO dispatcher, one edit at a time.
  */
+private data class GestureOp(val gesture: String, val command: JSONObject, val end: Boolean)
+
 class EditorViewModel(application: Application, val path: String) : AndroidViewModel(application) {
     private val app = application.concat
     private val api = app.api
@@ -126,6 +129,7 @@ class EditorViewModel(application: Application, val path: String) : AndroidViewM
     private var pending: Triple<Surface, Int, Int>? = null
     private val edits = Mutex()
     private val seeks = Channel<Double>(Channel.CONFLATED)
+    private val gestures = Channel<GestureOp>(Channel.CONFLATED)
     @Volatile private var scrubbedAt = 0L
     private var closed = false
 
@@ -191,6 +195,38 @@ class EditorViewModel(application: Application, val path: String) : AndroidViewM
         // Scrubs, the latest one only: a drag sends far more than a frame can show.
         viewModelScope.launch(Dispatchers.IO) {
             for (seconds in seeks) preview?.seek(seconds)
+        }
+
+        // Live scrubs: the latest value only; each drag is one undo step.
+        viewModelScope.launch {
+            for (op in gestures) {
+                edits.withLock {
+                    try {
+                        val view = api.applyGesture(path, op.command, op.gesture)
+                        if (op.end) {
+                            try {
+                                api.endGesture(path)
+                            } catch (error: CancellationException) {
+                                throw error
+                            } catch (error: Exception) {
+                                Log.w(TAG, "endGesture failed", error)
+                            }
+                        }
+                        _ui.update { ui ->
+                            ui.copy(
+                                view = view,
+                                selected = ui.selected?.takeIf { view.clip(it) != null },
+                                position = ui.position.coerceAtMost(view.duration),
+                            )
+                        }
+                        withContext(Dispatchers.IO) { preview?.refresh() }
+                    } catch (error: CancellationException) {
+                        throw error
+                    } catch (error: Exception) {
+                        Log.w(TAG, "gesture failed", error)
+                    }
+                }
+            }
         }
         // The playhead, from the engine's clock while it plays.
         viewModelScope.launch {
@@ -831,6 +867,44 @@ class EditorViewModel(application: Application, val path: String) : AndroidViewM
             }
         }
         change(t(R.string.phoneEditor_move)) { apply(Commands.setClipTransform(clipId, scale, offsetX, offsetY, rotation)) }
+    }
+
+    /** Live transform while a ruler is dragged: shown at once, joined into one undo step. */
+    fun scrubTransform(clipId: String, scale: Double, offsetX: Double, offsetY: Double, rotation: Double) {
+        val clip = _ui.value.view?.clip(clipId) ?: return
+        gestures.trySend(GestureOp("transform", transformCommand(clip, scale, offsetX, offsetY, rotation), end = false))
+    }
+
+    /** The last transform of a drag: applied, shown, and the gesture closed. */
+    fun endTransform(clipId: String, scale: Double, offsetX: Double, offsetY: Double, rotation: Double) {
+        val clip = _ui.value.view?.clip(clipId) ?: return
+        gestures.trySend(GestureOp("transform", transformCommand(clip, scale, offsetX, offsetY, rotation), end = true))
+    }
+
+    private fun transformCommand(clip: Clip, scale: Double, offsetX: Double, offsetY: Double, rotation: Double): JSONObject {
+        if (clip.keyFrames.isNotEmpty()) {
+            val dur = clip.duration
+            if (dur > 0) {
+                val at = ((_ui.value.position - clip.start) / dur).coerceIn(0.0, 1.0)
+                return Commands.batch(listOf(
+                    Commands.setClipKey(clip.id, "scale", at, scale),
+                    Commands.setClipKey(clip.id, "offsetX", at, offsetX),
+                    Commands.setClipKey(clip.id, "offsetY", at, offsetY),
+                    Commands.setClipKey(clip.id, "rotation", at, rotation),
+                ))
+            }
+        }
+        return Commands.setClipTransform(clip.id, scale, offsetX, offsetY, rotation)
+    }
+
+    /** Live opacity while its ruler is dragged. */
+    fun scrubOpacity(clipId: String, opacity: Double) {
+        gestures.trySend(GestureOp("opacity", Commands.updateClip(clipId, JSONObject().put("opacity", opacity.coerceIn(0.0, 1.0))), end = false))
+    }
+
+    /** The last opacity of a drag. */
+    fun endOpacity(clipId: String, opacity: Double) {
+        gestures.trySend(GestureOp("opacity", Commands.updateClip(clipId, JSONObject().put("opacity", opacity.coerceIn(0.0, 1.0))), end = true))
     }
 
     fun resetTransform() {

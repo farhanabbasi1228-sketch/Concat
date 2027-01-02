@@ -492,6 +492,14 @@ impl Api {
                 view(self.apply_doc(&path, DocCommand::SetTimelineVideo { sequence, frame })?)
             }
             Request::EditApply { path, command } => view(self.apply(&path, *command)?),
+            Request::ApplyGesture { path, command, gesture } => {
+                view(self.apply_gesture(&path, *command, &gesture)?)
+            }
+            Request::EndGesture { path } => {
+                let session = self.session_mut(&path)?;
+                session.end_gesture();
+                view(view_of(session, None))
+            }
             Request::EditUndo { path } => {
                 let session = self.session_mut(&path)?;
                 session.undo();
@@ -824,6 +832,43 @@ impl Api {
         let session = self.session_mut(path)?;
         let change = session.apply(&command).map_err(refused)?;
         Ok(view_of(session, change.applied.created))
+    }
+
+    /// Applies one command of the drag `gesture`: same-named commands join one undo step.
+    pub fn apply_gesture(
+        &mut self,
+        path: &str,
+        command: Command,
+        gesture: &str,
+    ) -> Result<EditorView, ApiError> {
+        if let Command::SetCover {
+            cover: Some(wire::Cover::Picture { path: file }),
+        } = &command
+        {
+            let held = self
+                .session(path)?
+                .document()
+                .media
+                .iter()
+                .any(|(_, media)| media.path == *file);
+            if !held {
+                let media = media::probe(file).map_err(ApiError::failed)?.to_new_media();
+                self.apply_doc(path, DocCommand::AddMedia { media })?;
+            }
+        }
+        let document = self.session(path)?.document();
+        let command = wire::to_doc(&document, &command).map_err(ApiError::invalid)?;
+        let session = self.session_mut(path)?;
+        let change = session
+            .apply_within(Some(gesture), &command)
+            .map_err(refused)?;
+        Ok(view_of(session, change.applied.created))
+    }
+
+    /// Ends the drag gesture in progress at `path`.
+    pub fn end_gesture(&mut self, path: &str) -> Result<(), ApiError> {
+        self.session_mut(path)?.end_gesture();
+        Ok(())
     }
 
     /// Probes `file` and adds it to the bin of the project at `path`.
