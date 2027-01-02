@@ -147,14 +147,15 @@ class ConcatApi(val engine: EngineBridge) {
     suspend fun import(path: String, file: String) = view(method("media.import").put("path", path).put("file", file))
 
     suspend fun apply(path: String, command: JSONObject) =
+
+        view(method("edit.apply").put("path", path).put("command", command))
+
     /** One command of a drag gesture: same-named commands share one undo step. */
     suspend fun applyGesture(path: String, command: JSONObject, gesture: String) =
         view(method("edit.applyGesture").put("path", path).put("command", command).put("gesture", gesture))
 
     /** Ends the drag gesture at [path]. */
     suspend fun endGesture(path: String) = request(method("edit.endGesture").put("path", path))
-
-        view(method("edit.apply").put("path", path).put("command", command))
 
     /** Starts an export; the job's name. */
     /** [fps] null renders at the timeline's own rate. */
