@@ -275,12 +275,12 @@ fun PreviewOverlay(
                         val change = event.changes.firstOrNull { it.id == down.id } ?: break
                         val from = down.position - startBox.anchor
                         val to = change.position - startBox.anchor
-                        scale = (start.scale * to.getDistance() / max(1f, from.getDistance())).coerceIn(0.05, 8.0)
+                        scale = (start.scale * to.getDistance() / max(1f, from.getDistance())).coerceAtLeast(0.05)
                         rotation = start.rotation + (atan2(to.y, to.x) - atan2(from.y, from.x)) * 180.0 / PI
                         centre = startBox.anchor
                         travelled = max(travelled, (change.position - down.position).getDistance())
                     } else if (pressed.size > 1) {
-                        scale = (now.scale * event.calculateZoom()).coerceIn(0.05, 8.0)
+                        scale = (now.scale * event.calculateZoom()).coerceAtLeast(0.05)
                         rotation = now.rotation + event.calculateRotation()
                         val pan = event.calculatePan()
                         centre = boxOf(v, clip, now, frame, currentBounds).anchor + pan

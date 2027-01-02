@@ -811,7 +811,7 @@ class FakeEngineBridge(context: Context) : EngineBridge {
             "setClipTransform" -> {
                 val clip = clip(command.getString("clipId")) ?: return null
                 fun take(key: String) = command.optDouble(key).takeIf { command.has(key) && !command.isNull(key) && !it.isNaN() }
-                take("scale")?.let { clip.put("scale", it.coerceIn(0.05, 8.0)) }
+                take("scale")?.let { clip.put("scale", it.coerceAtLeast(0.05)) }
                 take("offsetX")?.let { clip.put("offsetX", it.coerceIn(-3.0, 3.0)) }
                 take("offsetY")?.let { clip.put("offsetY", it.coerceIn(-3.0, 3.0)) }
                 take("rotation")?.let {
